@@ -1,32 +1,32 @@
 TEXTO:
-O Brasil é um país de dimensões continentais. Sua capital foi inaugurada em 1960, durante o governo de Juscelino Kubitschek, e fica no Planalto Central.
+O sertão é uma região semiárida do Brasil, marcada pela caatinga e por períodos longos de seca. Apesar das dificuldades, é berço de uma cultura rica em literatura, música e tradições.
 
 ITEM:
-Qual é a capital do Brasil?
+Qual bioma é característico do sertão brasileiro?
 
-a - Brasília
-b - Rio de Janeiro
-c - São Paulo
-d - Belo Horizonte
+a - Mata Atlântica
+b - Caatinga
+c - Pantanal
+d - Cerrado
 
 RESPOSTA:
-a
+b
 
 EXPLICAÇÃO:
-Brasília foi inaugurada em 21 de abril de 1960, durante o governo de Juscelino Kubitschek, e é a capital federal do Brasil.
+A caatinga é o bioma típico do sertão nordestino, com vegetação adaptada à seca.
 
 ===
 
 ITEM:
-Em que ano a capital foi inaugurada?
+O que caracteriza o período de seca no sertão?
 
-1 - 1950
-2 - 1960
-3 - 1970
-4 - 1980
+1 - Chuvas intensas
+2 - Temperaturas amenas
+3 - Falta de chuvas por longos períodos
+4 - Neve
 
 RESPOSTA:
-2
+3
 
 EXPLICAÇÃO:
-Foi inaugurada em 1960, no governo de JK.
+O sertão tem longos períodos sem chuva, o que caracteriza a seca.
