@@ -1,0 +1,34 @@
+#####################
+#@..................#
+#...........b.......#
+#...................#
+#.......#####.......#
+#.......#...#.......#
+#.......#.$.#.......#
+#.......#...#.......#
+#.......##*##.......#
+#...................#
+#..........c........#
+#...................#
+#.........A.........#
+#...................#
+#..........!........#
+#####################
+
+TÍTULO:
+Caverna dos Ecos
+
+INTRO:
+Você entrou na caverna. Responda as perguntas para abrir a passagem e encontrar a saída.
+
+META_P:
+1
+
+b:
+Pergunta sobre verbos
+
+c:
+Pergunta sobre advérbios
+
+A:
+Voltar para a Entrada do Sertão
