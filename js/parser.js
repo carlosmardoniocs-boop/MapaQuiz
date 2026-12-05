@@ -248,8 +248,6 @@ let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
 
-  // Lista manual (GitHub Pages não permite listar diretório)
-  // Por enquanto: descobre por HEAD em nomes conhecidos
   const ids = [];
   const prefixos = ['portugues', 'matematica', 'ciencias', 'historia'];
   for (const p of prefixos) {
@@ -258,7 +256,7 @@ export async function descobrirMiniQuiz() {
       try {
         const r = await fetch(url, { method: 'HEAD' });
         if (r.ok) ids.push({ pasta: p, id: i });
-      } catch { /* ignora */ }
+      } catch { /* ignora 404 silenciosamente */ }
     }
   }
   listaMiniQuizCache = ids;
