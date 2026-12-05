@@ -89,25 +89,46 @@ function atualizar() {
     estado.portalAtivo = null;
   }
 
-  // Fragmentos
+  // 1. Fragmento local
   if (letra === SIMB.FRAGMENTO_LOCAL) {
     coletarLocal(lin, col);
-  } else if (letra === SIMB.FRAGMENTO_GLOBAL) {
-    coletarGlobal(lin, col);
-  } else if (letra === SIMB.SAIDA) {
-    finalizarJogo();
+    estado.tileAnterior = { lin, col };
+    return;
   }
-  // Portais (só se não está pisando num portal ativo)
-  else if (!estado.portalAtivo) {
+
+  // 2. Fragmento global
+  if (letra === SIMB.FRAGMENTO_GLOBAL) {
+    coletarGlobal(lin, col);
+    estado.tileAnterior = { lin, col };
+    return;
+  }
+
+  // 3. Saída
+  if (letra === SIMB.SAIDA) {
+    finalizarJogo();
+    estado.tileAnterior = { lin, col };
+    return;
+  }
+
+  // 4. Portais
+  if (!estado.portalAtivo) {
     if (PORTAIS_EXTERNOS.includes(letra)) {
       if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
       else entrarPortalExterno(letra);
-    } else if (PORTAIS_INTERNOS.includes(letra)) {
-      if (estado.metadados['ID'] !== letra) entrarPortalInterno(letra);
+      estado.tileAnterior = { lin, col };
+      return;
+    }
+    if (PORTAIS_INTERNOS.includes(letra)) {
+      if (estado.metadados['ID'] !== letra) {
+        entrarPortalInterno(letra);
+        estado.tileAnterior = { lin, col };
+        return;
+      }
     }
   }
-  // Pergunta
-  else if (/[a-o]/.test(letra)
+
+  // 5. Pergunta — independente dos blocos acima
+  if (/[a-o]/.test(letra)
       && !estado.respondidas.has(letra)
       && agora >= estado.cooldownPergunta) {
     abrirPergunta(letra);
@@ -116,7 +137,6 @@ function atualizar() {
   estado.tileAnterior = { lin, col };
 }
 
-// ---------- ENTER: interagir com ser ----------
 async function interagirComEnter() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
   const { lin, col } = tileAtual();
@@ -133,7 +153,6 @@ async function interagirComEnter() {
   }
 }
 
-// ---------- Loop ----------
 let ultimoTempo = 0;
 function loop(tempo) {
   if (tempo - ultimoTempo >= 16) {
@@ -144,7 +163,6 @@ function loop(tempo) {
   requestAnimationFrame(loop);
 }
 
-// ---------- Init ----------
 (async function iniciar() {
   redimensionarCanvas();
   configurarInput(interagirComEnter);
