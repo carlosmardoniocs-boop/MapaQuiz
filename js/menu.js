@@ -7,14 +7,12 @@ import { sessao, JOGOS_DISPONIVEIS, CORES_PERSONAGEM } from './estado.js';
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
 
-// Limpa e mostra o menu
 function mostrarMenu() {
   menuDiv().style.display = 'flex';
   gameDiv().style.display = 'none';
   menuDiv().innerHTML = '';
 }
 
-// Esconde menu e mostra jogo
 export function iniciarJogoUI() {
   menuDiv().style.display = 'none';
   gameDiv().style.display = 'flex';
@@ -80,7 +78,7 @@ export function telaProfessor() {
 }
 
 // ------------------------------------------------------------
-// Tela turmas
+// Tela turmas (lê turmas/index.txt)
 // ------------------------------------------------------------
 async function telaTurmas() {
   mostrarMenu();
@@ -100,26 +98,30 @@ async function telaTurmas() {
   lista.appendChild(carregando);
   m.appendChild(lista);
 
-  // Descobre turmas via HEAD em turmas/turmaN.txt
-  const turmas = [];
-  for (let i = 1; i <= 20; i++) {
-    const url = `turmas/turma${i}.txt`;
-    try {
-      const r = await fetch(url, { method: 'HEAD' });
-      if (r.ok) turmas.push({ id: `turma${i}`, url });
-    } catch { /* ignora */ }
-  }
+  // Lê o índice de turmas
+  let nomesArquivos = [];
+  try {
+    const r = await fetch('turmas/index.txt');
+    if (r.ok) {
+      const txt = await r.text();
+      nomesArquivos = txt.split('\n')
+        .map(l => l.trim())
+        .filter(l => l.length > 0 && !l.startsWith('#'));
+    }
+  } catch { /* ignora */ }
 
   lista.innerHTML = '';
 
-  if (turmas.length === 0) {
+  if (nomesArquivos.length === 0) {
     const aviso = document.createElement('div');
     aviso.className = 'menu-info';
-    aviso.textContent = 'Nenhuma turma encontrada. Crie arquivos em turmas/.';
+    aviso.textContent =
+      'Nenhuma turma encontrada. Crie turmas/index.txt listando os arquivos (um por linha).';
     lista.appendChild(aviso);
   } else {
-    for (const t of turmas) {
-      const dados = await carregarTurma(t.url);
+    for (const nomeArq of nomesArquivos) {
+      const url = `turmas/${nomeArq}`;
+      const dados = await carregarTurma(url);
       if (!dados) continue;
       const btn = document.createElement('button');
       btn.className = 'menu-item';
@@ -245,7 +247,6 @@ function telaPersonalizacao(aluno) {
   lista.className = 'menu-lista';
 
   for (const jogo of JOGOS_DISPONIVEIS) {
-    // Verifica se o jogo existe (tem mapa_principal.txt)
     const url = `jogos/${jogo.id}/mapas/mapa_principal.txt`;
     fetch(url, { method: 'HEAD' }).then(r => {
       if (r.ok) {
