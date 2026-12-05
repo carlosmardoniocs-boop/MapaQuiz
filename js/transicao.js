@@ -1,27 +1,26 @@
 // ============================================================
-// transicao.js — portais, saída !, pilha de retorno (corrigido)
+// transicao.js — portais + saída !
 // ============================================================
 
 import { estado, TILE, PORTAIS_EXTERNOS, PORTAIS_INTERNOS } from './estado.js';
 import { carregarMapaArquivo } from './parser.js';
-import { aplicarMapa, escolherSpawnAdjacente } from './mapa.js';
+import {
+  aplicarMapa, escolherSpawnAdjacente, atualizarBarreirasGlobais
+} from './mapa.js';
 
-// Fade + troca de mapa. Se fn() lançar erro, restaura o estado anterior.
 export async function transicionar(fn) {
-  if (estado.emTransicao) return;
+  if (estado.emTransicao) return false;
   estado.emTransicao = true;
-
   Object.keys(estado.teclas).forEach(k => estado.teclas[k] = false);
 
   const fade = document.getElementById('fade');
   fade.classList.add('ativo');
   const inicio = performance.now();
 
-  // Snapshot do estado antes de tentar
   const snapshot = {
     mapa: estado.mapa.map(l => l.slice()),
     metadados: { ...estado.metadados },
-    metaP: estado.metaP,
+    metaLocal: estado.metaLocal,
     nomeMapaArquivo: estado.nomeMapaArquivo,
     nomeMapa: estado.nomeMapa,
     x: estado.personagem.x,
@@ -34,30 +33,25 @@ export async function transicionar(fn) {
     sucesso = true;
   } catch (e) {
     console.error(e);
-    // Restaura estado anterior
     estado.mapa = snapshot.mapa;
     estado.metadados = snapshot.metadados;
-    estado.metaP = snapshot.metaP;
+    estado.metaLocal = snapshot.metaLocal;
     estado.nomeMapaArquivo = snapshot.nomeMapaArquivo;
     estado.nomeMapa = snapshot.nomeMapa;
     estado.personagem.x = snapshot.x;
     estado.personagem.y = snapshot.y;
   }
 
-  // Fade mínimo de 350ms
   const decorrido = performance.now() - inicio;
   const faltam = Math.max(0, 350 - decorrido);
   if (faltam > 0) await new Promise(r => setTimeout(r, faltam));
-
   await new Promise(r => setTimeout(r, 100));
   fade.classList.remove('ativo');
   estado.emTransicao = false;
-  estado.cooldownPortal = performance.now() + 500;
-
+  estado.cooldownPortal = performance.now() + 800;
   return sucesso;
 }
 
-// Portal externo A-O (arquivo separado)
 export async function entrarPortalExterno(letra) {
   const nomeMapa = `mapa_${letra}`;
   const retorno = {
@@ -67,12 +61,13 @@ export async function entrarPortalExterno(letra) {
   };
 
   await transicionar(async () => {
-    // Tenta carregar. Se não existir, lança erro → transicionar restaura.
     const pack = await carregarMapaArquivo(nomeMapa);
-
     aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = nomeMapa;
     estado.nomeMapa = pack.principal.titulo;
+
+    // Verifica barreiras globais no mapa recém-carregado
+    atualizarBarreirasGlobais();
 
     const spawn = escolherSpawnAdjacente(letra);
     if (spawn) {
@@ -91,18 +86,11 @@ export async function entrarPortalExterno(letra) {
   });
 }
 
-// Portal interno P-Z (bloco do mesmo arquivo)
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
-  if (!pack) {
-    console.warn(`Portal interno ${letra}: cache do arquivo '${estado.nomeMapaArquivo}' não encontrado`);
-    return;
-  }
+  if (!pack) { console.warn(`Portal ${letra}: cache ausente`); return; }
   const bloco = pack.porId[letra];
-  if (!bloco) {
-    console.warn(`Portal interno ${letra}: bloco com ID '${letra}' não encontrado em ${estado.nomeMapaArquivo}`);
-    return;
-  }
+  if (!bloco) { console.warn(`Portal ${letra}: bloco sem ID '${letra}'`); return; }
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
@@ -112,12 +100,10 @@ export async function entrarPortalInterno(letra) {
   };
 
   await transicionar(async () => {
-    // Guarda o bloco atual no cache por ID (se tiver)
-    if (retorno.idBloco) {
-      pack.porId[retorno.idBloco] = pack.principal;
-    }
+    if (retorno.idBloco) pack.porId[retorno.idBloco] = pack.principal;
     aplicarMapa(bloco);
     estado.nomeMapa = bloco.titulo;
+    atualizarBarreirasGlobais();
 
     const spawn = escolherSpawnAdjacente(letra);
     if (spawn) {
@@ -132,12 +118,8 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
-// Sair pelo mesmo portal
 export async function sairPortal() {
-  if (estado.pilhaRetorno.length === 0) {
-    console.warn('sairPortal: pilha vazia — nada a fazer');
-    return;
-  }
+  if (estado.pilhaRetorno.length === 0) return;
   const retorno = estado.pilhaRetorno.pop();
 
   await transicionar(async () => {
@@ -148,16 +130,33 @@ export async function sairPortal() {
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
-    estado.personagem.x = retorno.x;
-    estado.personagem.y = retorno.y;
+
+    // Se o ponto de retorno é em cima de um portal, move 1 tile para o lado
+    let rx = retorno.x, ry = retorno.y;
+    const col = Math.floor(rx / TILE);
+    const lin = Math.floor(ry / TILE);
+    const simb = estado.mapa[lin]?.[col];
+    if (simb && (PORTAIS_EXTERNOS.includes(simb) || PORTAIS_INTERNOS.includes(simb))) {
+      const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+      for (const [dl, dc] of dirs) {
+        const nl = lin + dl, nc = col + dc;
+        if (nl < 0 || nl >= estado.mapa.length) continue;
+        if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+        if (estado.mapa[nl][nc] === '.') {
+          rx = nc * TILE; ry = nl * TILE;
+          break;
+        }
+      }
+    }
+    estado.personagem.x = rx;
+    estado.personagem.y = ry;
     estado.tileAnterior = {
-      lin: Math.floor(estado.personagem.y / TILE),
-      col: Math.floor(estado.personagem.x / TILE),
+      lin: Math.floor(ry / TILE),
+      col: Math.floor(rx / TILE),
     };
   });
 }
 
-// Tela de finalização
 export function finalizarJogo() {
   const overlay = document.getElementById('quiz');
   overlay.innerHTML = '';
@@ -167,7 +166,8 @@ export function finalizarJogo() {
     <div class="quiz-titulo" style="font-size:22px;">🏆 Você venceu!</div>
     <div class="quiz-texto">
       Pontos: ${estado.pontuacao.toFixed(1)}<br>
-      Fragmentos coletados: ${estado.pontosColetados}/${estado.metaP}<br>
+      Fragmentos locais (${estado.nomeMapa}): ${estado.pontosLocais[estado.nomeMapaArquivo] || 0}/${estado.metaLocal}<br>
+      Fragmentos globais: ${estado.pontosGlobais}/${estado.metaGlobal}<br>
       Perguntas respondidas: ${estado.respondidas.size}
     </div>
   `;
