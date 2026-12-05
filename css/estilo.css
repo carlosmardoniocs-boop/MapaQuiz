@@ -10,6 +10,108 @@ html, body {
   touch-action: none;
 }
 
+/* ============================================================
+   MENU
+   ============================================================ */
+.menu-container {
+  position: fixed; inset: 0;
+  background: linear-gradient(135deg, #1a2a4a 0%, #0d1b33 100%);
+  color: #fff;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.menu-titulo {
+  font-size: 32px; font-weight: bold;
+  margin-bottom: 8px;
+  text-align: center;
+  color: #ffdf00;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+}
+
+.menu-subtitulo {
+  font-size: 16px; color: #aac;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.menu-lista {
+  display: flex; flex-direction: column;
+  gap: 12px;
+  width: 100%; max-width: 420px;
+}
+
+.menu-item {
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 16px 20px;
+  font-size: 18px;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  width: 100%;
+}
+.menu-item:hover { background: rgba(255,255,255,0.2); border-color: #ffdf00; }
+.menu-item:active { transform: scale(0.98); }
+
+.menu-item .subtitulo {
+  display: block;
+  font-size: 13px;
+  color: #aac;
+  margin-top: 4px;
+}
+
+.menu-botao-voltar {
+  background: rgba(255,255,255,0.08);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 16px;
+  color: #fff;
+  cursor: pointer;
+  margin-top: 20px;
+  transition: background 0.15s;
+}
+.menu-botao-voltar:hover { background: rgba(255,255,255,0.18); }
+
+.menu-botao-vermelho {
+  background: rgba(200, 40, 40, 0.4);
+  border-color: rgba(255, 80, 80, 0.6);
+}
+.menu-botao-vermelho:hover { background: rgba(200, 40, 40, 0.6); }
+
+.menu-cores {
+  display: flex; gap: 12px; flex-wrap: wrap;
+  justify-content: center; margin: 20px 0;
+}
+
+.menu-cor {
+  width: 60px; height: 60px;
+  border-radius: 12px;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.menu-cor:hover { transform: scale(1.05); }
+.menu-cor.selecionada {
+  border-color: #ffdf00;
+  box-shadow: 0 0 20px rgba(255,223,0,0.6);
+}
+
+.menu-info {
+  font-size: 14px; color: #aac;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+/* ============================================================
+   JOGO
+   ============================================================ */
 #game-container {
   position: fixed; inset: 0; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
@@ -110,10 +212,6 @@ canvas {
 }
 
 .quiz-card.mini { border-top: 6px solid #ff8c00; }
-.quiz-card.mini .quiz-titulo::before {
-  content: "⚡ MINI-QUIZ "; font-size: 11px; color: #ff8c00;
-  font-weight: bold; letter-spacing: 1px; display: block; margin-bottom: 6px;
-}
 
 .quiz-texto {
   font-size: 14px; color: #333; line-height: 1.5;
