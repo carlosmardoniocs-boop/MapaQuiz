@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais + saída !
+// transicao.js — portais com cooldown por portal
 // ============================================================
 
 import { estado, TILE, PORTAIS_EXTERNOS, PORTAIS_INTERNOS } from './estado.js';
@@ -48,7 +48,6 @@ export async function transicionar(fn) {
   await new Promise(r => setTimeout(r, 100));
   fade.classList.remove('ativo');
   estado.emTransicao = false;
-  estado.cooldownPortal = performance.now() + 800;
   return sucesso;
 }
 
@@ -60,13 +59,12 @@ export async function entrarPortalExterno(letra) {
     y: estado.personagem.y,
   };
 
-  await transicionar(async () => {
+  const ok = await transicionar(async () => {
     const pack = await carregarMapaArquivo(nomeMapa);
     aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = nomeMapa;
     estado.nomeMapa = pack.principal.titulo;
 
-    // Verifica barreiras globais no mapa recém-carregado
     atualizarBarreirasGlobais();
 
     const spawn = escolherSpawnAdjacente(letra);
@@ -84,6 +82,11 @@ export async function entrarPortalExterno(letra) {
       col: Math.floor(estado.personagem.x / TILE),
     };
   });
+
+  if (ok) {
+    // Cooldown do portal 'A' (o que foi pisado no mapa de origem)
+    estado.cooldownPorPortal[letra] = performance.now() + 1500;
+  }
 }
 
 export async function entrarPortalInterno(letra) {
@@ -99,7 +102,7 @@ export async function entrarPortalInterno(letra) {
     idBloco: estado.metadados['ID'] || null,
   };
 
-  await transicionar(async () => {
+  const ok = await transicionar(async () => {
     if (retorno.idBloco) pack.porId[retorno.idBloco] = pack.principal;
     aplicarMapa(bloco);
     estado.nomeMapa = bloco.titulo;
@@ -116,13 +119,15 @@ export async function entrarPortalInterno(letra) {
       col: Math.floor(estado.personagem.x / TILE),
     };
   });
+
+  if (ok) estado.cooldownPorPortal[letra] = performance.now() + 1500;
 }
 
 export async function sairPortal() {
   if (estado.pilhaRetorno.length === 0) return;
   const retorno = estado.pilhaRetorno.pop();
 
-  await transicionar(async () => {
+  const ok = await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
     const bloco = retorno.idBloco
       ? (pack.porId[retorno.idBloco] || pack.principal)
@@ -155,6 +160,16 @@ export async function sairPortal() {
       col: Math.floor(rx / TILE),
     };
   });
+
+  if (ok) {
+    // Cooldown do portal de retorno — impede re-disparo imediato
+    for (const letra of PORTAIS_EXTERNOS) {
+      estado.cooldownPorPortal[letra] = performance.now() + 1500;
+    }
+    for (const letra of PORTAIS_INTERNOS) {
+      estado.cooldownPorPortal[letra] = performance.now() + 1500;
+    }
+  }
 }
 
 export function finalizarJogo() {
