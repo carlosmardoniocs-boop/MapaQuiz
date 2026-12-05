@@ -1,5 +1,5 @@
 // ============================================================
-// main.js — loop principal + gatilhos (Onda 3 corrigida)
+// main.js — loop principal + gatilhos
 // ============================================================
 
 import {
@@ -18,33 +18,21 @@ import {
 } from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala } from './quiz.js';
 
-// ---------- Coleta de fragmentos ----------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   estado.pontosLocais[estado.nomeMapaArquivo] = atual + 1;
   estado.pontuacao += 0.2;
-
-  // Verifica barreira local ':' do mapa atual
-  const removidas = atualizarBarreirasLocais();
-  if (removidas > 0) {
-    console.log(`: removidas no mapa ${estado.nomeMapaArquivo}: ${removidas}`);
-  }
+  atualizarBarreirasLocais();
 }
 
 function coletarGlobal(lin, col) {
   estado.mapa[lin][col] = '.';
   estado.pontosGlobais += 1;
   estado.pontuacao += 0.5;
-
-  // Verifica barreira global '§' em todos os mapas
-  const removidas = atualizarBarreirasGlobais();
-  if (removidas > 0) {
-    console.log(`§ removidas globalmente: ${removidas}`);
-  }
+  atualizarBarreirasGlobais();
 }
 
-// ---------- Atualização ----------
 function atualizar() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
 
@@ -95,23 +83,31 @@ function atualizar() {
     return;
   }
 
+  // Se saiu de cima do portal ativo, libera
+  if (estado.portalAtivo
+      && (estado.portalAtivo.lin !== lin || estado.portalAtivo.col !== col)) {
+    estado.portalAtivo = null;
+  }
+
+  // Fragmentos
   if (letra === SIMB.FRAGMENTO_LOCAL) {
     coletarLocal(lin, col);
   } else if (letra === SIMB.FRAGMENTO_GLOBAL) {
     coletarGlobal(lin, col);
   } else if (letra === SIMB.SAIDA) {
     finalizarJogo();
-  } else if (PORTAIS_EXTERNOS.includes(letra) && agora >= (estado.cooldownPorPortal[letra] || 0)) {
-    if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
-    else entrarPortalExterno(letra);
-  } else if (PORTAIS_INTERNOS.includes(letra) && agora >= (estado.cooldownPorPortal[letra] || 0)) {
-    // Portal interno: só dispara se não estamos já num mapa cujo ID seja igual
-    if (estado.metadados['ID'] === letra) {
-      // Já estamos neste bloco — não faz nada
-    } else {
-      entrarPortalInterno(letra);
+  }
+  // Portais (só se não está pisando num portal ativo)
+  else if (!estado.portalAtivo) {
+    if (PORTAIS_EXTERNOS.includes(letra)) {
+      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
+      else entrarPortalExterno(letra);
+    } else if (PORTAIS_INTERNOS.includes(letra)) {
+      if (estado.metadados['ID'] !== letra) entrarPortalInterno(letra);
     }
-  } else if (/[a-o]/.test(letra)
+  }
+  // Pergunta
+  else if (/[a-o]/.test(letra)
       && !estado.respondidas.has(letra)
       && agora >= estado.cooldownPergunta) {
     abrirPergunta(letra);
@@ -120,10 +116,9 @@ function atualizar() {
   estado.tileAnterior = { lin, col };
 }
 
-// ---------- ENTER (interagir com ser) ----------
+// ---------- ENTER: interagir com ser ----------
 async function interagirComEnter() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
-
   const { lin, col } = tileAtual();
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
@@ -131,11 +126,9 @@ async function interagirComEnter() {
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     const s = estado.mapa[nl][nc];
-
     if (NPCS.includes(s) || MINIONS.includes(s) || s === SIMB.CHEFE) {
       const fala = estado.metadados[s];
-      if (fala) await mostrarFala(fala);
-      return;
+      if (fala) { await mostrarFala(fala); return; }
     }
   }
 }
@@ -154,14 +147,7 @@ function loop(tempo) {
 // ---------- Init ----------
 (async function iniciar() {
   redimensionarCanvas();
-  configurarInput();
-
-  const btnAcao = document.getElementById('btn-acao');
-  btnAcao.addEventListener('click', e => { e.preventDefault(); interagirComEnter(); });
-  btnAcao.addEventListener('touchstart', e => { e.preventDefault(); interagirComEnter(); }, { passive: false });
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Enter') interagirComEnter();
-  });
+  configurarInput(interagirComEnter);
 
   window.addEventListener('resize', redimensionarCanvas);
   window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
@@ -179,7 +165,6 @@ function loop(tempo) {
     }
     estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
 
-    // Verifica barreiras globais já na entrada (caso o jogador recarregue)
     atualizarBarreirasGlobais();
 
     esconderLoading();
