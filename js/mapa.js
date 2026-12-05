@@ -90,7 +90,6 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// Aplica mapa ao estado atual
 export function aplicarMapa(mapaObj) {
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.metadados = mapaObj.metadados;
@@ -102,7 +101,6 @@ export function aplicarMapa(mapaObj) {
   estado.carregado = true;
 }
 
-// Remove ':' do mapa atual (se pontosLocais >= metaLocal)
 export function atualizarBarreirasLocais() {
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   if (estado.metaLocal <= 0) return 0;
@@ -120,7 +118,6 @@ export function atualizarBarreirasLocais() {
   return removeu;
 }
 
-// Remove '§' de TODOS os mapas carregados (se pontosGlobais >= metaGlobal)
 export function atualizarBarreirasGlobais() {
   if (estado.pontosGlobais < estado.metaGlobal) return 0;
 
@@ -138,7 +135,6 @@ export function atualizarBarreirasGlobais() {
       }
     }
   }
-  // Atualiza também o mapa atual (cópia em estado.mapa)
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       if (estado.mapa[lin][col] === '§') {
@@ -150,7 +146,6 @@ export function atualizarBarreirasGlobais() {
   return removeu;
 }
 
-// Remove barreiras '*' adjacentes a uma célula (ao acertar pergunta)
 export function destruirBarreiraAdjacente(lin, col) {
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
