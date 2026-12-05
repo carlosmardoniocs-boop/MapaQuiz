@@ -8,10 +8,6 @@ import {
 } from './parser.js';
 import { destruirBarreiraAdjacente } from './mapa.js';
 
-// ------------------------------------------------------------
-// Overlay genérico de pergunta
-// Resolve com { acertou }
-// ------------------------------------------------------------
 function montarOverlay(pergunta, ehMini) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -21,7 +17,6 @@ function montarOverlay(pergunta, ehMini) {
     const card = document.createElement('div');
     card.className = 'quiz-card' + (ehMini ? ' mini' : '');
 
-    // Texto-base (se houver)
     if (pergunta.textoBase) {
       const texto = document.createElement('div');
       texto.className = 'quiz-texto';
@@ -29,13 +24,11 @@ function montarOverlay(pergunta, ehMini) {
       card.appendChild(texto);
     }
 
-    // Enunciado
     const titulo = document.createElement('div');
     titulo.className = 'quiz-titulo';
     titulo.textContent = pergunta.item;
     card.appendChild(titulo);
 
-    // Alternativas
     const lista = document.createElement('div');
     lista.className = 'quiz-alternativas';
 
@@ -54,7 +47,6 @@ function montarOverlay(pergunta, ehMini) {
 
         const acertou = idx === pergunta.correta;
 
-        // Explicação só ao errar
         if (!acertou && pergunta.explicacao) {
           const exp = document.createElement('div');
           exp.className = 'quiz-explicacao';
@@ -68,7 +60,6 @@ function montarOverlay(pergunta, ehMini) {
         fb.textContent = acertou ? '✓ Correto!' : '✗ Incorreto';
         card.appendChild(fb);
 
-        // Tempo de leitura: acerto = 1.2s, erro = 2.4s (para ler a explicação)
         setTimeout(() => {
           overlay.style.display = 'none';
           estado.perguntaAberta = false;
@@ -84,10 +75,6 @@ function montarOverlay(pergunta, ehMini) {
   });
 }
 
-// ------------------------------------------------------------
-// Pergunta fixa (letra a-o)
-// Mostra TODAS as perguntas do arquivo em sequência
-// ------------------------------------------------------------
 export async function abrirPergunta(letra) {
   const lista = await carregarPerguntasLetra(letra);
   if (!lista || lista.length === 0) {
@@ -103,7 +90,6 @@ export async function abrirPergunta(letra) {
     .filter(({ idx }) => !estado.respondidasPorLetra[letra].has(idx));
 
   if (naoRespondidas.length === 0) {
-    // Todas já respondidas: remove letra e barreira * adjacente
     estado.respondidas.add(letra);
     for (let lin = 0; lin < estado.mapa.length; lin++) {
       for (let col = 0; col < estado.mapa[lin].length; col++) {
@@ -126,7 +112,6 @@ export async function abrirPergunta(letra) {
     }
   }
 
-  // Se respondeu todas, remove letra + barreira *
   if (estado.respondidasPorLetra[letra].size >= lista.length) {
     estado.respondidas.add(letra);
     for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -140,9 +125,6 @@ export async function abrirPergunta(letra) {
   }
 }
 
-// ------------------------------------------------------------
-// Mini-quiz aleatório
-// ------------------------------------------------------------
 export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
@@ -162,9 +144,6 @@ export async function dispararMiniQuiz() {
   else          estado.pontuacao -= 0.5;
 }
 
-// ------------------------------------------------------------
-// Overlay simples de fala (NPC / minion / chefe)
-// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
