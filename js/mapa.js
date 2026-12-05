@@ -102,3 +102,23 @@ export function aplicarMapa(mapaObj) {
   estado.metaP = parseInt(mapaObj.metadados['META_P'] || '5', 10) || 5;
   estado.carregado = true;
 }
+
+// Remove todas as barreiras § do mapa (chamado ao atingir META_P)
+export function removerBarreirasFinais() {
+  for (let lin = 0; lin < estado.mapa.length; lin++) {
+    for (let col = 0; col < estado.mapa[lin].length; col++) {
+      if (estado.mapa[lin][col] === '§') estado.mapa[lin][col] = '.';
+    }
+  }
+}
+
+// Remove barreiras '*' adjacentes a uma célula (chamado ao acertar pergunta)
+export function destruirBarreiraAdjacente(lin, col) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
+    const nl = lin + dl, nc = col + dc;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '*') estado.mapa[nl][nc] = '.';
+  }
+}
