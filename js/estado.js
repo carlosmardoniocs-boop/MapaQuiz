@@ -11,13 +11,6 @@ export const CHANCE_MINQUIZ = 0.005;
 
 export const META_GLOBAL_PADRAO = 10;
 
-// Mini-quizzes disponíveis. Ajuste conforme os arquivos que existirem.
-// Formato: { pasta: 'portugues', id: 1 } → busca miniquiz/portugues/1.txt
-export const MINIQUIZ_DISPONIVEIS = [
-  // Exemplo (descomente quando criar):
-  // { pasta: 'portugues', id: 1 },
-];
-
 export const SIMB = {
   PAREDE: '#',
   CHAO: '.',
