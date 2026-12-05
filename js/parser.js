@@ -1,5 +1,5 @@
 // ============================================================
-// parser.js — leitura de .txt (mapas, perguntas, miniquiz)
+// parser.js — leitura de .txt
 // ============================================================
 
 import { estado, JOGO_ATUAL, MINIQUIZ_DISPONIVEIS } from './estado.js';
@@ -9,7 +9,7 @@ export function caminhoJogo() {
 }
 
 // ------------------------------------------------------------
-// Parser de MAPA
+// MAPA
 // ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
@@ -27,15 +27,12 @@ export function parseMapa(texto) {
   };
 
   for (const linha of linhas) {
-    // Linha de mapa: começa com '#' sem espaço depois
     if (/^#[^ ]/.test(linha)) {
       flush();
       chaveAtual = null;
       mapa.push(linha.split(''));
       continue;
     }
-
-    // Metadado: PALAVRA: (com suporte a & e números)
     const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
     if (m) {
       flush();
@@ -43,9 +40,7 @@ export function parseMapa(texto) {
       if (m[2].trim()) bufferMetadado.push(m[2]);
       continue;
     }
-
     if (linha.trim() === '') continue;
-
     if (chaveAtual !== null) bufferMetadado.push(linha);
   }
   flush();
@@ -96,7 +91,7 @@ export async function carregarMapaArquivo(nome) {
 }
 
 // ------------------------------------------------------------
-// Parser de PERGUNTA / MINIQUIZ
+// PERGUNTA / MINIQUIZ
 // ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
@@ -125,7 +120,6 @@ export function parsePergunta(texto) {
     };
 
     for (const linha of linhas) {
-      // Alternativa: prefixo - texto
       const mAlt = linha.match(/^([a-zA-Z0-9])\s*[-–—]\s*(.+)$/);
       if (mAlt && chaveAtual !== 'TEXTO') {
         flush();
@@ -151,7 +145,7 @@ export function parsePergunta(texto) {
     flush();
 
     if (!item || alternativas.length < 2) {
-      console.warn('Bloco de pergunta inválido (sem ITEM ou < 2 alternativas)');
+      console.warn('Bloco inválido (sem ITEM ou < 2 alternativas)');
       continue;
     }
 
@@ -180,27 +174,34 @@ export function parsePergunta(texto) {
   return perguntas;
 }
 
+// Carrega perguntas de uma letra (a-o) — com log de diagnóstico
 export async function carregarPerguntasLetra(letra) {
   if (estado.cachePerguntas[letra]) return estado.cachePerguntas[letra];
 
   const url = `${caminhoJogo()}/perguntas/${letra}.txt`;
+  console.log(`[parser] tentando carregar: ${url}`);
+
   try {
     const r = await fetch(url);
-    if (!r.ok) return null;
+    if (!r.ok) {
+      console.warn(`[parser] NÃO ENCONTRADO (${r.status}): ${url}`);
+      return null;
+    }
     const texto = await r.text();
     const perguntas = parsePergunta(texto);
+    console.log(`[parser] ${url} → ${perguntas.length} pergunta(s) carregada(s)`);
     estado.cachePerguntas[letra] = perguntas;
     return perguntas;
   } catch (e) {
-    console.error(e);
+    console.error(`[parser] erro ao carregar ${url}:`, e);
     return null;
   }
 }
 
+// Mini-quiz
 let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
-  // Lista fixa — sem HEAD requests, sem 404
   listaMiniQuizCache = MINIQUIZ_DISPONIVEIS.slice();
   return listaMiniQuizCache;
 }
