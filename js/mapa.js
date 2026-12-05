@@ -1,17 +1,15 @@
 // ============================================================
-// mapa.js — colisão, spawn, tileAtual, utilidades do mapa
+// mapa.js — colisão, spawn, tileAtual, barreiras
 // ============================================================
 
-import { estado, TILE, SIMB } from './estado.js';
+import { estado, TILE } from './estado.js';
 
-// Largura REAL do mapa carregado
 export function larguraMapa() {
   let max = 0;
   for (const linha of estado.mapa) if (linha.length > max) max = linha.length;
   return max;
 }
 
-// Colisão
 export function colideComParede(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -23,12 +21,11 @@ export function colideComParede(px, py) {
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
-    if (b === '#' || b === '*' || b === '§') return true;
+    if (b === '#' || b === '*' || b === '§' || b === ':') return true;
   }
   return false;
 }
 
-// Tile do centro do personagem
 export function tileAtual() {
   return {
     col: Math.floor((estado.personagem.x + TILE / 2) / TILE),
@@ -36,7 +33,6 @@ export function tileAtual() {
   };
 }
 
-// Encontra o @ (spawn inicial) e o substitui por chão
 export function encontrarArroba() {
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
@@ -49,7 +45,6 @@ export function encontrarArroba() {
   return null;
 }
 
-// Spawn adjacente a um símbolo, preferindo direção com mais espaço
 export function escolherSpawnAdjacente(simbolo) {
   const posicoes = [];
   for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -71,14 +66,14 @@ export function escolherSpawnAdjacente(simbolo) {
       if (nl < 0 || nl >= estado.mapa.length) continue;
       if (nc < 0 || nc >= estado.mapa[nl].length) continue;
       const bloco = estado.mapa[nl][nc];
-      if (bloco !== '.' && bloco !== '$') continue;
+      if (bloco !== '.' && bloco !== '+' && bloco !== '$') continue;
       let espaco = 0;
       for (let k = 1; k <= 4; k++) {
         const ll = p.lin + d.dl * k, cc = p.col + d.dc * k;
         if (ll < 0 || ll >= estado.mapa.length) break;
         if (cc < 0 || cc >= estado.mapa[ll].length) break;
         const b = estado.mapa[ll][cc];
-        if (b !== '.' && b !== '$') break;
+        if (b !== '.' && b !== '+' && b !== '$') break;
         espaco++;
       }
       candidatos.push({ lin: nl, col: nc, espaco });
@@ -95,24 +90,67 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// Aplica um mapa carregado ao estado atual
+// Aplica mapa ao estado atual
 export function aplicarMapa(mapaObj) {
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.metadados = mapaObj.metadados;
-  estado.metaP = parseInt(mapaObj.metadados['META_P'] || '5', 10) || 5;
+  estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
+  if (mapaObj.metadados['META_GLOBAL']) {
+    const mg = parseInt(mapaObj.metadados['META_GLOBAL'], 10);
+    if (!isNaN(mg) && mg > 0) estado.metaGlobal = mg;
+  }
   estado.carregado = true;
 }
 
-// Remove todas as barreiras § do mapa (chamado ao atingir META_P)
-export function removerBarreirasFinais() {
+// Remove ':' do mapa atual (se pontosLocais >= metaLocal)
+export function atualizarBarreirasLocais() {
+  const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
+  if (estado.metaLocal <= 0) return 0;
+  if (atual < estado.metaLocal) return 0;
+
+  let removeu = 0;
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === '§') estado.mapa[lin][col] = '.';
+      if (estado.mapa[lin][col] === ':') {
+        estado.mapa[lin][col] = '.';
+        removeu++;
+      }
     }
   }
+  return removeu;
 }
 
-// Remove barreiras '*' adjacentes a uma célula (chamado ao acertar pergunta)
+// Remove '§' de TODOS os mapas carregados (se pontosGlobais >= metaGlobal)
+export function atualizarBarreirasGlobais() {
+  if (estado.pontosGlobais < estado.metaGlobal) return 0;
+
+  let removeu = 0;
+  for (const nomeArq in estado.cacheMapas) {
+    const pack = estado.cacheMapas[nomeArq];
+    for (const bloco of pack.todos) {
+      for (let lin = 0; lin < bloco.linhas.length; lin++) {
+        for (let col = 0; col < bloco.linhas[lin].length; col++) {
+          if (bloco.linhas[lin][col] === '§') {
+            bloco.linhas[lin][col] = '.';
+            removeu++;
+          }
+        }
+      }
+    }
+  }
+  // Atualiza também o mapa atual (cópia em estado.mapa)
+  for (let lin = 0; lin < estado.mapa.length; lin++) {
+    for (let col = 0; col < estado.mapa[lin].length; col++) {
+      if (estado.mapa[lin][col] === '§') {
+        estado.mapa[lin][col] = '.';
+        removeu++;
+      }
+    }
+  }
+  return removeu;
+}
+
+// Remove barreiras '*' adjacentes a uma célula (ao acertar pergunta)
 export function destruirBarreiraAdjacente(lin, col) {
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
