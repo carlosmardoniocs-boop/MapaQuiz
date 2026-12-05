@@ -4,8 +4,10 @@
 
 import { estado, JOGO_ATUAL } from './estado.js';
 
+import { estado, sessao } from './estado.js';
+
 export function caminhoJogo() {
-  return `jogos/${JOGO_ATUAL}`;
+  return `jogos/${sessao.jogo || 'spaece_portugues'}`;
 }
 
 // ------------------------------------------------------------
