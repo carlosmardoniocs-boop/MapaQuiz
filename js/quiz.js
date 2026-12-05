@@ -75,10 +75,52 @@ function montarOverlay(pergunta, ehMini) {
   });
 }
 
+// Overlay de "arquivo não encontrado" — para o jogador não ficar no silêncio
+function mostrarErroArquivo(letra) {
+  return new Promise(resolve => {
+    estado.perguntaAberta = true;
+    const overlay = document.getElementById('quiz');
+    overlay.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'quiz-card';
+
+    const titulo = document.createElement('div');
+    titulo.className = 'quiz-titulo';
+    titulo.textContent = `⚠ Pergunta '${letra}' não encontrada`;
+    card.appendChild(titulo);
+
+    const info = document.createElement('div');
+    info.className = 'quiz-texto';
+    info.textContent =
+      `Esperado em: jogos/spaece_portugues/perguntas/${letra}.txt\n\n` +
+      `Verifique no GitHub se o arquivo está nesse caminho exato.`;
+    info.style.whiteSpace = 'pre-wrap';
+    info.style.fontSize = '12px';
+    card.appendChild(info);
+
+    const btn = document.createElement('button');
+    btn.className = 'quiz-btn';
+    btn.textContent = 'OK';
+    btn.style.textAlign = 'center';
+    btn.addEventListener('click', () => {
+      overlay.style.display = 'none';
+      estado.perguntaAberta = false;
+      estado.cooldownPergunta = performance.now() + 400;
+      resolve();
+    });
+    card.appendChild(btn);
+    overlay.appendChild(card);
+    overlay.style.display = 'flex';
+  });
+}
+
 export async function abrirPergunta(letra) {
+  console.log(`[quiz] abrirPergunta('${letra}') chamada`);
+
   const lista = await carregarPerguntasLetra(letra);
   if (!lista || lista.length === 0) {
-    console.warn(`Perguntas ${letra}.txt não encontradas`);
+    await mostrarErroArquivo(letra);
     return;
   }
 
