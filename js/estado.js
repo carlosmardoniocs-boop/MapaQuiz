@@ -9,20 +9,22 @@ export const VELOCIDADE = 4;
 export const PASSOS_POR_MINQUIZ = 10;
 export const CHANCE_MINQUIZ = 0.005;
 
-// Meta global padrão (pode ser sobrescrita por META_GLOBAL: em qualquer mapa)
 export const META_GLOBAL_PADRAO = 10;
 
-// Símbolos
+// Lista de mini-quizzes disponíveis. Deixe vazio enquanto não criar a pasta.
+// Formato: { pasta: 'portugues', id: 1 } — busca em miniquiz/portugues/1.txt
+export const MINIQUIZ_DISPONIVEIS = [];
+
 export const SIMB = {
   PAREDE: '#',
   CHAO: '.',
   SPAWN: '@',
   SAIDA: '!',
-  FRAGMENTO_LOCAL: '+',       // conta para META: do mapa
-  BARREIRA_LOCAL: ':',        // some com + do mapa
-  FRAGMENTO_GLOBAL: '$',      // conta para META_GLOBAL
-  BARREIRA_GLOBAL: '§',       // some com $ do jogo todo
-  BARREIRA_PERGUNTA: '*',     // some ao acertar pergunta adjacente
+  FRAGMENTO_LOCAL: '+',
+  BARREIRA_LOCAL: ':',
+  FRAGMENTO_GLOBAL: '$',
+  BARREIRA_GLOBAL: '§',
+  BARREIRA_PERGUNTA: '*',
   CHEFE: '&',
 };
 
@@ -33,21 +35,19 @@ export const RESERVADO_COSMETICOS = 'pqrstuvwxyz';
 export const NPCS = '123456';
 export const MINIONS = '7890';
 
-// Cores
 export const CORES = {
   '#': '#555555',
   '.': '#ffffff',
   '*': '#000000',
-  ':': '#8B4513',       // barreira local (marrom)
-  '§': '#7800b4',       // barreira global (roxo)
-  '+': '#ffdf00',       // fragmento local (amarelo)
-  '$': '#ff8c00',       // fragmento global (laranja)
+  ':': '#8B4513',
+  '§': '#7800b4',
+  '+': '#ffdf00',
+  '$': '#ff8c00',
   '@': '#ffffff',
   '!': '#00d0a0',
   '&': '#c00080',
 };
 
-// Estado global mutável
 export const estado = {
   mapa: [],
   nomeMapa: 'mapa_principal',
@@ -55,11 +55,8 @@ export const estado = {
   personagem: { x: 100, y: 100 },
   pontuacao: 0,
 
-  // Progresso local (por mapa)
-  pontosLocais: {},              // { 'mapa_principal': 2, 'mapa_A': 1 }
-  metaLocal: 0,                  // meta do mapa atual (vem de META:)
-
-  // Progresso global (jogo todo)
+  pontosLocais: {},
+  metaLocal: 0,
   pontosGlobais: 0,
   metaGlobal: META_GLOBAL_PADRAO,
 
@@ -69,9 +66,9 @@ export const estado = {
   alturaView: 360,
   escala: 1,
   emTransicao: false,
-  cooldownPortal: 0,
   cooldownPergunta: 0,
   tileAnterior: null,
+  portalAtivo: null,          // { lin, col } do portal que está pisando
   pilhaRetorno: [],
   perguntaAberta: false,
   respondidas: new Set(),
