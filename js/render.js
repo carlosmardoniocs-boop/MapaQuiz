@@ -2,7 +2,7 @@
 // render.js — desenho no canvas
 // ============================================================
 
-import { estado, TILE, CORES } from './estado.js';
+import { estado, sessao, TILE, CORES } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
 export function redimensionarCanvas() {
@@ -86,7 +86,7 @@ export function desenhar() {
 
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
-  ctx.fillStyle = '#3366ff';
+  ctx.fillStyle = sessao.corPersonagem || '#3366ff';
   ctx.fillRect(ppx + 2, ppy + 2, ts - 4, ts - 4);
 
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
