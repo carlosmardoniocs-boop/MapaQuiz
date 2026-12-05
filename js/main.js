@@ -1,9 +1,9 @@
 // ============================================================
-// main.js — loop principal + gatilhos
+// main.js — entrada + loop
 // ============================================================
 
 import {
-  estado, TILE, VELOCIDADE, PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
+  estado, sessao, TILE, VELOCIDADE, PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS
 } from './estado.js';
 import { carregarMapaArquivo } from './parser.js';
@@ -17,6 +17,9 @@ import {
   entrarPortalExterno, entrarPortalInterno, sairPortal, finalizarJogo
 } from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala } from './quiz.js';
+import { telaInicial } from './menu.js';
+
+let loopIniciado = false;
 
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
@@ -75,42 +78,30 @@ function atualizar() {
   const mudouTile = !estado.tileAnterior
     || estado.tileAnterior.lin !== lin
     || estado.tileAnterior.col !== col;
-
   const agora = performance.now();
 
-  if (!mudouTile) {
-    estado.tileAnterior = { lin, col };
-    return;
-  }
+  if (!mudouTile) { estado.tileAnterior = { lin, col }; return; }
 
-  // Se saiu de cima do portal ativo, libera
   if (estado.portalAtivo
       && (estado.portalAtivo.lin !== lin || estado.portalAtivo.col !== col)) {
     estado.portalAtivo = null;
   }
 
-  // 1. Fragmento local
   if (letra === SIMB.FRAGMENTO_LOCAL) {
     coletarLocal(lin, col);
     estado.tileAnterior = { lin, col };
     return;
   }
-
-  // 2. Fragmento global
   if (letra === SIMB.FRAGMENTO_GLOBAL) {
     coletarGlobal(lin, col);
     estado.tileAnterior = { lin, col };
     return;
   }
-
-  // 3. Saída
   if (letra === SIMB.SAIDA) {
     finalizarJogo();
     estado.tileAnterior = { lin, col };
     return;
   }
-
-  // 4. Portais
   if (!estado.portalAtivo) {
     if (PORTAIS_EXTERNOS.includes(letra)) {
       if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
@@ -126,14 +117,11 @@ function atualizar() {
       }
     }
   }
-
-  // 5. Pergunta — independente dos blocos acima
   if (/[a-o]/.test(letra)
       && !estado.respondidas.has(letra)
       && agora >= estado.cooldownPergunta) {
     abrirPergunta(letra);
   }
-
   estado.tileAnterior = { lin, col };
 }
 
@@ -163,7 +151,10 @@ function loop(tempo) {
   requestAnimationFrame(loop);
 }
 
-(async function iniciar() {
+// Chamado pelo menu quando o jogador escolhe o jogo
+export async function iniciarJogoComSessao(jogoId) {
+  sessao.jogo = jogoId;
+
   redimensionarCanvas();
   configurarInput(interagirComEnter);
 
@@ -184,11 +175,7 @@ function loop(tempo) {
     estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
 
     atualizarBarreirasGlobais();
-
     esconderLoading();
-    requestAnimationFrame(loop);
-  } catch (e) {
-    console.error(e);
-    mostrarErro(e.message);
-  }
-})();
+
+    if (!loopIniciado) {
+     
