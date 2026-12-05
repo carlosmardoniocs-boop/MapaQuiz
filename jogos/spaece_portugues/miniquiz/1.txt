@@ -1,6 +1,10 @@
+ITEM:
 Qual é a cor do céu?
-Azul
-Verde
-Vermelho
-Amarelo
-correta: 0
+
+a - Azul
+b - Verde
+c - Vermelho
+d - Amarelo
+
+RESPOSTA:
+a
