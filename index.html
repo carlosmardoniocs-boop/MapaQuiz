@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Criaturas do Sertão</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="canvas"></canvas>
+    <div id="hud">Carregando…</div>
+    <div id="controles">
+      <div id="dpad">
+        <button class="dpad-up"    data-dir="up"    aria-label="Cima">▲</button>
+        <button class="dpad-left"  data-dir="left"  aria-label="Esquerda">◀</button>
+        <button class="dpad-down"  data-dir="down"  aria-label="Baixo">▼</button>
+        <button class="dpad-right" data-dir="right" aria-label="Direita">▶</button>
+      </div>
+      <button id="btn-acao" aria-label="Ação">ENTER</button>
+    </div>
+    <div id="fade"></div>
+    <div id="loading">Carregando…</div>
+    <div id="quiz" style="display:none;"></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
