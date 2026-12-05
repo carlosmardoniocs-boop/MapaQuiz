@@ -101,11 +101,16 @@ function atualizar() {
     coletarGlobal(lin, col);
   } else if (letra === SIMB.SAIDA) {
     finalizarJogo();
-  } else if (PORTAIS_EXTERNOS.includes(letra) && agora >= estado.cooldownPortal) {
+  } else if (PORTAIS_EXTERNOS.includes(letra) && agora >= (estado.cooldownPorPortal[letra] || 0)) {
     if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
     else entrarPortalExterno(letra);
-  } else if (PORTAIS_INTERNOS.includes(letra) && agora >= estado.cooldownPortal) {
-    entrarPortalInterno(letra);
+  } else if (PORTAIS_INTERNOS.includes(letra) && agora >= (estado.cooldownPorPortal[letra] || 0)) {
+    // Portal interno: só dispara se não estamos já num mapa cujo ID seja igual
+    if (estado.metadados['ID'] === letra) {
+      // Já estamos neste bloco — não faz nada
+    } else {
+      entrarPortalInterno(letra);
+    }
   } else if (/[a-o]/.test(letra)
       && !estado.respondidas.has(letra)
       && agora >= estado.cooldownPergunta) {
