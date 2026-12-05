@@ -1,11 +1,10 @@
 // ============================================================
-// render.js — desenho no canvas (mapa, personagem, HUD)
+// render.js — desenho no canvas
 // ============================================================
 
 import { estado, TILE, CORES } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
-// Ajusta o canvas ao viewport, com escala adaptativa
 export function redimensionarCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const winW = window.innerWidth;
@@ -24,27 +23,24 @@ export function redimensionarCanvas() {
   estado.larguraView = winW;
   estado.alturaView  = winH;
 
-  // Em retrato: ~9 tiles visíveis. Em paisagem: ~16.
   const ehRetrato = winH > winW;
   const tilesVisiveis = ehRetrato ? 9 : 16;
   estado.escala = Math.max(1, (winW / tilesVisiveis) / TILE);
 }
 
-// Cor de cada bloco
 function corDoBloco(bloco) {
   if (CORES[bloco]) return CORES[bloco];
-  if (bloco === '&') return '#c00080';                        // chefe
-  if (bloco === '!') return '#00d0a0';                        // saída
-  if (/[A-O]/.test(bloco)) return '#ff3333';                  // portais externos
-  if (/[P-Z]/.test(bloco)) return '#aa3333';                  // portais internos
-  if (/[a-o]/.test(bloco)) return '#00b400';                  // perguntas
-  if (/[p-z]/.test(bloco)) return '#d0a0ff';                  // cosméticos (reservado)
-  if (/[1-6]/.test(bloco)) return '#ff9933';                  // NPCs
-  if (/[7-9]/.test(bloco) || bloco === '0') return '#666666'; // minions
+  if (bloco === '&') return '#c00080';
+  if (bloco === '!') return '#00d0a0';
+  if (/[A-O]/.test(bloco)) return '#ff3333';
+  if (/[P-Z]/.test(bloco)) return '#aa3333';
+  if (/[a-o]/.test(bloco)) return '#00b400';
+  if (/[p-z]/.test(bloco)) return '#d0a0ff';
+  if (/[1-6]/.test(bloco)) return '#ff9933';
+  if (/[7-9]/.test(bloco) || bloco === '0') return '#666666';
   return null;
 }
 
-// Desenha o jogo inteiro
 export function desenhar() {
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
@@ -88,24 +84,21 @@ export function desenhar() {
     }
   }
 
-  // Personagem (quadrado azul por enquanto)
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = '#3366ff';
   ctx.fillRect(ppx + 2, ppy + 2, ts - 4, ts - 4);
 
-  // HUD
+  const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   document.getElementById('hud').textContent =
-    `${estado.nomeMapa} | Pontos: ${estado.pontuacao} | $: ${estado.pontosColetados}/${estado.metaP}`;
+    `${estado.nomeMapa} | Pts: ${estado.pontuacao.toFixed(1)} | + ${local}/${estado.metaLocal} | $ ${estado.pontosGlobais}/${estado.metaGlobal}`;
 }
 
-// Esconde o loading
 export function esconderLoading() {
   const el = document.getElementById('loading');
   if (el) el.style.display = 'none';
 }
 
-// Mostra mensagem de erro no loading
 export function mostrarErro(msg) {
   const el = document.getElementById('loading');
   if (el) {
