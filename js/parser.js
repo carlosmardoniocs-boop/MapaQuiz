@@ -2,8 +2,6 @@
 // parser.js — leitura de .txt
 // ============================================================
 
-import { estado, JOGO_ATUAL } from './estado.js';
-
 import { estado, sessao } from './estado.js';
 
 export function caminhoJogo() {
