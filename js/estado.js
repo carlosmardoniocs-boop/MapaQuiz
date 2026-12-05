@@ -11,9 +11,12 @@ export const CHANCE_MINQUIZ = 0.005;
 
 export const META_GLOBAL_PADRAO = 10;
 
-// Lista de mini-quizzes disponíveis. Deixe vazio enquanto não criar a pasta.
-// Formato: { pasta: 'portugues', id: 1 } — busca em miniquiz/portugues/1.txt
-export const MINIQUIZ_DISPONIVEIS = [];
+// Mini-quizzes disponíveis. Ajuste conforme os arquivos que existirem.
+// Formato: { pasta: 'portugues', id: 1 } → busca miniquiz/portugues/1.txt
+export const MINIQUIZ_DISPONIVEIS = [
+  // Exemplo (descomente quando criar):
+  // { pasta: 'portugues', id: 1 },
+];
 
 export const SIMB = {
   PAREDE: '#',
@@ -68,7 +71,7 @@ export const estado = {
   emTransicao: false,
   cooldownPergunta: 0,
   tileAnterior: null,
-  portalAtivo: null,          // { lin, col } do portal que está pisando
+  portalAtivo: null,
   pilhaRetorno: [],
   perguntaAberta: false,
   respondidas: new Set(),
