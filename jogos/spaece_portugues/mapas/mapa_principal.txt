@@ -18,9 +18,6 @@ Entrada do Sertão
 INTRO:
 Colete os fragmentos ($) para abrir a câmara secreta.
 
-META_P:
-1
-
 1:
 Professor: Colete o fragmento ($) e responda 'a' para abrir a câmara.
 
