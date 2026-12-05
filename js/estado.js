@@ -66,4 +66,6 @@ export const estado = {
   cacheMapas: {},             // cache de mapas carregados
   cachePerguntas: {},         // cache de perguntas
   mapasDisponiveis: new Set(),// nomes de mapas descobertos
+  nomeMapaArquivo: 'mapa_principal',
+  respondidasPorLetra: {},
 };
