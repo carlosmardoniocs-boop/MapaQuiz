@@ -178,4 +178,14 @@ export async function iniciarJogoComSessao(jogoId) {
     esconderLoading();
 
     if (!loopIniciado) {
-     
+      loopIniciado = true;
+      requestAnimationFrame(loop);
+    }
+  } catch (e) {
+    console.error(e);
+    mostrarErro(e.message);
+  }
+}
+
+// Entrada do app: mostra o menu
+telaInicial();
