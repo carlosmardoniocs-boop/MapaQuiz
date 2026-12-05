@@ -1,49 +1,71 @@
 // ============================================================
-// main.js — Onda 1: apenas testa o parsing no console
-// Onda 2 substitui por render + input + loop
+// main.js — loop principal (Onda 2)
 // ============================================================
 
-import { estado } from './estado.js';
-import { carregarMapaArquivo, carregarPerguntasLetra } from './parser.js';
-import { aplicarMapa, encontrarArroba, larguraMapa } from './mapa.js';
+import { estado, TILE, VELOCIDADE } from './estado.js';
+import { carregarMapaArquivo } from './parser.js';
+import {
+  aplicarMapa, encontrarArroba, larguraMapa, colideComParede, tileAtual
+} from './mapa.js';
+import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
+import { configurarInput } from './input.js';
 
+// ---------- Atualização (movimento + colisão) ----------
+function atualizar() {
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
+
+  let dx = 0, dy = 0;
+  if (estado.teclas.left)  dx -= VELOCIDADE;
+  if (estado.teclas.right) dx += VELOCIDADE;
+  if (estado.teclas.up)    dy -= VELOCIDADE;
+  if (estado.teclas.down)  dy += VELOCIDADE;
+
+  if (dx !== 0) {
+    const nx = estado.personagem.x + dx;
+    if (!colideComParede(nx, estado.personagem.y)) estado.personagem.x = nx;
+  }
+  if (dy !== 0) {
+    const ny = estado.personagem.y + dy;
+    if (!colideComParede(estado.personagem.x, ny)) estado.personagem.y = ny;
+  }
+
+  estado.tileAnterior = tileAtual();
+}
+
+// ---------- Loop ----------
+let ultimoTempo = 0;
+function loop(tempo) {
+  if (tempo - ultimoTempo >= 16) {
+    ultimoTempo = tempo;
+    atualizar();
+    desenhar();
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Init ----------
 (async function iniciar() {
-  try {
-    // 1) Carrega mapa_principal
-    const pack = await carregarMapaArquivo('mapa_principal');
-    console.log('✅ Mapa principal carregado:', pack.principal);
-    console.log('📐 Largura real:', pack.principal.largura, '| Altura:', pack.principal.altura);
-    console.log('🏷️ Metadados:', pack.principal.metadados);
+  redimensionarCanvas();
+  configurarInput();
 
+  window.addEventListener('resize', redimensionarCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
+
+  try {
+    const pack = await carregarMapaArquivo('mapa_principal');
     aplicarMapa(pack.principal);
 
     const spawn = encontrarArroba();
-    console.log('🎯 Spawn encontrado:', spawn);
-    console.log('📏 larguraMapa() =', larguraMapa());
+    if (spawn) {
+      estado.personagem.x = spawn.col * TILE;
+      estado.personagem.y = spawn.lin * TILE;
+    }
+    estado.nomeMapa = pack.principal.titulo;
 
-    // 2) Carrega uma pergunta de teste
-    const perguntas = await carregarPerguntasLetra('a');
-    console.log('📝 Perguntas de a.txt:', perguntas);
-
-    // 3) Mostra no HUD que o parsing terminou
-    document.getElementById('hud').textContent =
-      `Parsing OK — mapa: ${pack.principal.titulo} (${larguraMapa()}x${estado.mapa.length})`;
-    document.getElementById('loading').style.display = 'none';
-
-    // Mostra o mapa como texto no canvas (para você ver que o grid veio certo)
-    const c = document.getElementById('canvas');
-    const ctx = c.getContext('2d');
-    c.width = window.innerWidth;
-    c.height = window.innerHeight;
-    ctx.fillStyle = '#2d5a2d';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.font = '14px monospace';
-    ctx.fillStyle = '#fff';
-    estado.mapa.forEach((linha, i) => {
-      ctx.fillText(linha.join(''), 20, 30 + i * 18);
-    });
+    esconderLoading();
+    requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
-    document.getElementById('loading').textContent = 'Erro: ' + e.message;
+    mostrarErro(e.message);
   }
 })();
