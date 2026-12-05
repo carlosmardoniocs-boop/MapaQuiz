@@ -5,10 +5,10 @@
 #..#...#..#
 #..#.A.#..#
 #..#...#..#
-#..#.$.#..#
 #..#...#..#
-#..##*##..#
-#....a....#
+#..#...#..#
+#..##§##..#
+#..$.a....#
 #.........#
 ###########
 
@@ -16,13 +16,13 @@ TÍTULO:
 Entrada do Sertão
 
 INTRO:
-Bem-vindo, jovem explorador. Colete os fragmentos ($) para abrir a câmara secreta.
+Colete os fragmentos ($) para abrir a câmara secreta.
 
 META_P:
-2
+1
 
 1:
-Professor: Olá! Colete 2 fragmentos para abrir a câmara no centro do mapa.
+Professor: Colete o fragmento ($) e responda 'a' para abrir a câmara.
 
 A:
 Saída para a Caverna dos Ecos
