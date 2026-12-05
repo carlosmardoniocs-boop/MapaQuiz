@@ -2,7 +2,7 @@
 // parser.js — leitura de .txt
 // ============================================================
 
-import { estado, JOGO_ATUAL, MINIQUIZ_DISPONIVEIS } from './estado.js';
+import { estado, JOGO_ATUAL } from './estado.js';
 
 export function caminhoJogo() {
   return `jogos/${JOGO_ATUAL}`;
@@ -174,36 +174,46 @@ export function parsePergunta(texto) {
   return perguntas;
 }
 
-// Carrega perguntas de uma letra (a-o) — com log de diagnóstico
 export async function carregarPerguntasLetra(letra) {
   if (estado.cachePerguntas[letra]) return estado.cachePerguntas[letra];
 
   const url = `${caminhoJogo()}/perguntas/${letra}.txt`;
-  console.log(`[parser] tentando carregar: ${url}`);
-
   try {
     const r = await fetch(url);
     if (!r.ok) {
-      console.warn(`[parser] NÃO ENCONTRADO (${r.status}): ${url}`);
+      console.warn(`[parser] pergunta não encontrada: ${url}`);
       return null;
     }
     const texto = await r.text();
     const perguntas = parsePergunta(texto);
-    console.log(`[parser] ${url} → ${perguntas.length} pergunta(s) carregada(s)`);
     estado.cachePerguntas[letra] = perguntas;
     return perguntas;
   } catch (e) {
-    console.error(`[parser] erro ao carregar ${url}:`, e);
+    console.error(e);
     return null;
   }
 }
 
-// Mini-quiz
+// Mini-quiz: descobre automaticamente os arquivos existentes
 let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
-  listaMiniQuizCache = MINIQUIZ_DISPONIVEIS.slice();
-  return listaMiniQuizCache;
+
+  const pastas = ['portugues', 'matematica', 'ciencias', 'historia'];
+  const ids = [];
+
+  for (const pasta of pastas) {
+    for (let id = 1; id <= 5; id++) {
+      const url = `${caminhoJogo()}/miniquiz/${pasta}/${id}.txt`;
+      try {
+        const r = await fetch(url, { method: 'HEAD' });
+        if (r.ok) ids.push({ pasta, id });
+      } catch { /* ignora */ }
+    }
+  }
+
+  listaMiniQuizCache = ids;
+  return ids;
 }
 
 export async function carregarMiniQuizArquivo(pasta, id) {
