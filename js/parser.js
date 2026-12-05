@@ -2,23 +2,15 @@
 // parser.js — leitura de .txt (mapas, perguntas, miniquiz)
 // ============================================================
 
-import { estado, JOGO_ATUAL, SIMB } from './estado.js';
+import { estado, JOGO_ATUAL, MINIQUIZ_DISPONIVEIS } from './estado.js';
 
-// Caminho base do jogo atual
 export function caminhoJogo() {
   return `jogos/${JOGO_ATUAL}`;
 }
 
-// ============================================================
+// ------------------------------------------------------------
 // Parser de MAPA
-// Recebe o conteúdo de um .txt e devolve:
-//   { linhas, metadados, id, titulo }
-// Regras:
-//   - Linhas que começam com '#' SEM espaço = mapa
-//   - Linhas que começam com 'PALAVRA:' = metadado (conteúdo abaixo)
-//   - Linhas vazias = ignoradas
-//   - '===' separa mapas (tratado fora, por dividirBlocos)
-// ============================================================
+// ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
 
@@ -43,8 +35,8 @@ export function parseMapa(texto) {
       continue;
     }
 
-    // Metadado: 'PALAVRA:' ou 'PALAVRA:' com possíveis espaços
-    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&\[\]]+):\s*(.*)$/i);
+    // Metadado: PALAVRA: (com suporte a & e números)
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
     if (m) {
       flush();
       chaveAtual = m[1].toUpperCase();
@@ -52,20 +44,13 @@ export function parseMapa(texto) {
       continue;
     }
 
-    // Linha em branco
     if (linha.trim() === '') continue;
 
-    // Conteúdo de metadado em andamento
-    if (chaveAtual !== null) {
-      bufferMetadado.push(linha);
-    }
+    if (chaveAtual !== null) bufferMetadado.push(linha);
   }
   flush();
 
-  // Largura real = maior linha
   const largura = mapa.reduce((max, l) => Math.max(max, l.length), 0);
-
-  // ID do mapa: metadado ID:, senão o primeiro título, senão '?'
   const id = (metadados['ID'] || metadados['TÍTULO'] || '?').trim();
 
   return {
@@ -78,9 +63,6 @@ export function parseMapa(texto) {
   };
 }
 
-// ============================================================
-// Divide o conteúdo de um .txt em blocos por '==='
-// ============================================================
 export function dividirBlocos(texto) {
   return texto
     .split(/^===\s*$/m)
@@ -88,11 +70,6 @@ export function dividirBlocos(texto) {
     .filter(b => b.length > 0);
 }
 
-// ============================================================
-// Carrega um mapa pelo nome (sem .txt)
-// Procura em jogos/<JOGO>/mapas/<nome>.txt
-// Guarda em cache.
-// ============================================================
 export async function carregarMapaArquivo(nome) {
   if (estado.cacheMapas[nome]) return estado.cacheMapas[nome];
 
@@ -104,14 +81,9 @@ export async function carregarMapaArquivo(nome) {
   const blocos = dividirBlocos(texto);
   if (blocos.length === 0) throw new Error(`Mapa vazio: ${url}`);
 
-  // Um arquivo = um mapa. Mas se tiver '===', são vários mapas
-  // no mesmo arquivo — todos ficam disponíveis com IDs únicos.
   const mapas = blocos.map(b => parseMapa(b));
-
-  // O primeiro bloco é o mapa principal deste arquivo
   const principal = mapas[0];
 
-  // Indexa os demais por ID
   const porId = {};
   for (const m of mapas) {
     porId[m.id] = m;
@@ -123,17 +95,9 @@ export async function carregarMapaArquivo(nome) {
   return resultado;
 }
 
-// ============================================================
+// ------------------------------------------------------------
 // Parser de PERGUNTA / MINIQUIZ
-// Formato:
-//   TEXTO:      (opcional, conteúdo abaixo)
-//   ITEM:       (obrigatório, conteúdo abaixo)
-//   a - ...     (2 a 6 alternativas)
-//   b - ...
-//   RESPOSTA:   (prefixo ou índice)
-//   EXPLICAÇÃO: (opcional, só aparece ao errar)
-//   ===         (separa blocos)
-// ============================================================
+// ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
   const perguntas = [];
@@ -161,7 +125,7 @@ export function parsePergunta(texto) {
     };
 
     for (const linha of linhas) {
-      // Alternativa: prefixo - texto (a-, A-, 1-, etc.)
+      // Alternativa: prefixo - texto
       const mAlt = linha.match(/^([a-zA-Z0-9])\s*[-–—]\s*(.+)$/);
       if (mAlt && chaveAtual !== 'TEXTO') {
         flush();
@@ -173,7 +137,6 @@ export function parsePergunta(texto) {
         continue;
       }
 
-      // Metadado: PALAVRA:
       const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/i);
       if (mMeta) {
         flush();
@@ -182,10 +145,7 @@ export function parsePergunta(texto) {
         continue;
       }
 
-      // Linha em branco
       if (linha.trim() === '') continue;
-
-      // Conteúdo do metadado
       if (chaveAtual) buffer.push(linha);
     }
     flush();
@@ -195,7 +155,6 @@ export function parsePergunta(texto) {
       continue;
     }
 
-    // Resolver RESPOSTA (prefixo ou índice)
     let indiceCorreto = -1;
     const respostaLower = respostaRaw.toLowerCase();
     for (let i = 0; i < alternativas.length; i++) {
@@ -221,9 +180,6 @@ export function parsePergunta(texto) {
   return perguntas;
 }
 
-// ============================================================
-// Carrega perguntas de uma letra (a-o)
-// ============================================================
 export async function carregarPerguntasLetra(letra) {
   if (estado.cachePerguntas[letra]) return estado.cachePerguntas[letra];
 
@@ -241,31 +197,14 @@ export async function carregarPerguntasLetra(letra) {
   }
 }
 
-// ============================================================
-// Descobre todos os arquivos de miniquiz (recursivo)
-// ============================================================
 let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
-
-  const ids = [];
-  const prefixos = ['portugues', 'matematica', 'ciencias', 'historia'];
-  for (const p of prefixos) {
-    for (let i = 1; i <= 20; i++) {
-      const url = `${caminhoJogo()}/miniquiz/${p}/${i}.txt`;
-      try {
-        const r = await fetch(url, { method: 'HEAD' });
-        if (r.ok) ids.push({ pasta: p, id: i });
-      } catch { /* ignora 404 silenciosamente */ }
-    }
-  }
-  listaMiniQuizCache = ids;
-  return ids;
+  // Lista fixa — sem HEAD requests, sem 404
+  listaMiniQuizCache = MINIQUIZ_DISPONIVEIS.slice();
+  return listaMiniQuizCache;
 }
 
-// ============================================================
-// Carrega miniquiz por { pasta, id }
-// ============================================================
 export async function carregarMiniQuizArquivo(pasta, id) {
   const chave = `${pasta}/${id}`;
   if (estado.cachePerguntas[chave]) return estado.cachePerguntas[chave];
