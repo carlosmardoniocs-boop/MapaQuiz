@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Criaturas do Sertão</title>
+  <title>MapaQuiz</title>
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
-  <div id="game-container">
+  <!-- Tela do jogo (canvas) -->
+  <div id="game-container" style="display:none;">
     <canvas id="canvas"></canvas>
     <div id="hud">Carregando…</div>
     <div id="controles">
@@ -23,6 +24,10 @@
     <div id="loading">Carregando…</div>
     <div id="quiz" style="display:none;"></div>
   </div>
+
+  <!-- Menu (aparece primeiro) -->
+  <div id="menu" class="menu-container"></div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
