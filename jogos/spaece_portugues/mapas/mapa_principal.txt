@@ -1,32 +1,35 @@
-#################
-#@..1....a....A.#
-#......U.......A#
-#.......P.......#
-#.......#.......#
-#...p...#.......#
-#.......#.......#
-#...............#
-#......B...&....#
-#.......#.......#
-#.......#.......#
-#....$..#...$...#
-#.......#.......#
-#################
+#####################
+#@....1......a......#
+#...................#
+#....P.....P........#
+#...................#
+#.......#####.......#
+#.......#...#.......#
+#.......#.P.#.......#
+#.......#...#.......#
+#.......##§##.......#
+#...................#
+#....$.......$......#
+#...................#
+#........U..........#
+#...................#
+#.........A.........#
+#####################
 
 TÍTULO:
 Entrada do Sertão
 
 INTRO:
-Bem-vindo, jovem explorador. O sertão guarda segredos que só os corajosos descobrem.
+Bem-vindo, jovem explorador. Colete os fragmentos ($) para abrir a câmara secreta.
 
 META_P:
-3
+2
 
 1:
-Professor: Vamos começar a nossa jornada!
+Professor: Olá! Colete 2 fragmentos para abrir a câmara no centro do mapa.
 
 U:
-Colega: Não esqueça de responder as perguntas com atenção!
+Colega: Dizem que há uma câmara secreta atrás da barreira roxa.
 
 A:
-Saída para o mapa A
+Saída para a Caverna dos Ecos
