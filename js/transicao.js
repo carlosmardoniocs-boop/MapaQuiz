@@ -26,6 +26,7 @@ export async function transicionar(fn) {
     metaLocal: estado.metaLocal,
     nomeMapaArquivo: estado.nomeMapaArquivo,
     nomeMapa: estado.nomeMapa,
+    blocoAtual: estado.blocoAtual,
     x: estado.personagem.x,
     y: estado.personagem.y,
   };
@@ -41,6 +42,7 @@ export async function transicionar(fn) {
     estado.metaLocal = snapshot.metaLocal;
     estado.nomeMapaArquivo = snapshot.nomeMapaArquivo;
     estado.nomeMapa = snapshot.nomeMapa;
+    estado.blocoAtual = snapshot.blocoAtual;
     estado.personagem.x = snapshot.x;
     estado.personagem.y = snapshot.y;
   }
@@ -95,6 +97,7 @@ export async function entrarPortalExterno(letra) {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
+    idBloco: estado.blocoAtual?.id || null,
   };
 
   await transicionar(async () => {
@@ -117,23 +120,33 @@ export async function entrarPortalExterno(letra) {
 
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
-  if (!pack) return;
-  const bloco = pack.porId[letra];
-  if (!bloco) {
-    console.warn(`Portal interno ${letra}: bloco sem ID '${letra}'. ` +
-      `Adicione 'ID: ${letra}' no bloco de destino.`);
+  if (!pack) {
+    console.warn(`[portal ${letra}] cache ausente`);
     return;
   }
+
+  console.log(`[portal ${letra}] bloco atual ID:`, estado.blocoAtual?.id);
+  console.log(`[portal ${letra}] IDs no arquivo:`, Object.keys(pack.porId));
+
+  const bloco = pack.porId[letra];
+  if (!bloco) {
+    console.warn(
+      `[portal ${letra}] FALHOU: nenhum bloco tem 'ID: ${letra}'. ` +
+      `Adicione 'ID:' seguido de '${letra}' no bloco de DESTINO.`
+    );
+    return;
+  }
+
+  console.log(`[portal ${letra}] destino: "${bloco.titulo}"`);
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
-    idBloco: estado.metadados['ID'] || null,
+    idBloco: estado.blocoAtual?.id || null,
   };
 
   await transicionar(async () => {
-    if (retorno.idBloco) pack.porId[retorno.idBloco] = pack.principal;
     aplicarMapa(bloco);
     estado.nomeMapa = bloco.titulo;
     atualizarBarreirasGlobais();
@@ -155,9 +168,12 @@ export async function sairPortal() {
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
-    const bloco = retorno.idBloco
-      ? (pack.porId[retorno.idBloco] || pack.principal)
-      : pack.principal;
+    let bloco;
+    if (retorno.idBloco) {
+      bloco = pack.porId[retorno.idBloco] || pack.principal;
+    } else {
+      bloco = pack.principal;
+    }
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
@@ -186,7 +202,6 @@ export async function sairPortal() {
 }
 
 export function finalizarJogo() {
-  // Calcula nota: acertos em perguntas fixas / QUESTÕES × 10
   let totalAcertos = 0;
   for (const letra in estado.respondidasPorLetra) {
     totalAcertos += estado.respondidasPorLetra[letra].size;
@@ -209,7 +224,7 @@ export function finalizarJogo() {
       Fragmentos locais (${estado.nomeMapa}): ${estado.pontosLocais[estado.nomeMapaArquivo] || 0}/${estado.metaLocal}<br>
       Fragmentos globais: ${estado.pontosGlobais}/${estado.metaGlobal}<br>
       Pontuação total (com mini-quiz): ${estado.pontuacao.toFixed(1)}<br>
-      Mini-quizzes respondidos: ${estado.miniquizRespondidas.size}
+      Mini-quizzes respondidos: ${estado.miniquizRespondidos?.size ?? 0}
     </div>
   `;
   const btn = document.createElement('button');
