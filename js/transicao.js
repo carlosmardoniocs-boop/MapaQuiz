@@ -2,10 +2,13 @@
 // transicao.js — portais
 // ============================================================
 
-import { estado, TILE, PORTAIS_EXTERNOS, PORTAIS_INTERNOS } from './estado.js';
+import {
+  estado, sessao, dadosJogo, TILE,
+  PORTAIS_EXTERNOS, PORTAIS_INTERNOS
+} from './estado.js';
 import { carregarMapaArquivo } from './parser.js';
 import {
-  aplicarMapa, escolherSpawnAdjacente, atualizarBarreirasGlobais
+  aplicarMapa, atualizarBarreirasGlobais
 } from './mapa.js';
 
 export async function transicionar(fn) {
@@ -51,7 +54,6 @@ export async function transicionar(fn) {
   return sucesso;
 }
 
-// Encontra posição de uma letra
 function acharPosicao(letra) {
   for (let l = 0; l < estado.mapa.length; l++) {
     for (let c = 0; c < estado.mapa[l].length; c++) {
@@ -61,13 +63,10 @@ function acharPosicao(letra) {
   return null;
 }
 
-// Spawn seguro: NUNCA em cima do portal. Se o adjacente não existir,
-// procura em raio maior. Se não achar nada, retorna null.
 function spawnSeguro(letra) {
   const posPortal = acharPosicao(letra);
   if (!posPortal) return null;
 
-  // Raio 1: adjacentes ortogonais
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl;
@@ -76,14 +75,12 @@ function spawnSeguro(letra) {
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') return { lin: nl, col: nc };
   }
-  // Raio 2: 2 tiles de distância
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl * 2;
     const nc = posPortal.col + dc * 2;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') {
-      // Verifica se o tile intermediário é livre
       const mi = posPortal.lin + dl;
       const mj = posPortal.col + dc;
       if (estado.mapa[mi]?.[mj] === '.') return { lin: nl, col: nc };
@@ -108,26 +105,25 @@ export async function entrarPortalExterno(letra) {
     atualizarBarreirasGlobais();
 
     const spawn = spawnSeguro(letra);
-    if (!spawn) {
-      // Não há chão livre perto do portal — aborta
-      throw new Error(`Portal ${letra}: sem chão livre ao lado do portal`);
-    }
+    if (!spawn) throw new Error(`Portal ${letra}: sem chão livre`);
 
     estado.personagem.x = spawn.col * TILE;
     estado.personagem.y = spawn.lin * TILE;
-
     estado.pilhaRetorno.push(retorno);
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
-    // portalAtivo = posição do portal (não do spawn)
     estado.portalAtivo = acharPosicao(letra);
   });
 }
 
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
-  if (!pack) { console.warn(`Portal ${letra}: cache ausente`); return; }
+  if (!pack) return;
   const bloco = pack.porId[letra];
-  if (!bloco) { console.warn(`Portal ${letra}: bloco sem ID '${letra}'`); return; }
+  if (!bloco) {
+    console.warn(`Portal interno ${letra}: bloco sem ID '${letra}'. ` +
+      `Adicione 'ID: ${letra}' no bloco de destino.`);
+    return;
+  }
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
@@ -143,7 +139,7 @@ export async function entrarPortalInterno(letra) {
     atualizarBarreirasGlobais();
 
     const spawn = spawnSeguro(letra);
-    if (!spawn) throw new Error(`Portal ${letra}: sem chão livre`);
+    if (!spawn) throw new Error(`Portal interno ${letra}: sem chão livre`);
 
     estado.personagem.x = spawn.col * TILE;
     estado.personagem.y = spawn.lin * TILE;
@@ -166,7 +162,6 @@ export async function sairPortal() {
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
 
-    // Posiciona ao lado do portal de retorno
     let rx = retorno.x, ry = retorno.y;
     const col = Math.floor(rx / TILE);
     const lin = Math.floor(ry / TILE);
@@ -191,6 +186,16 @@ export async function sairPortal() {
 }
 
 export function finalizarJogo() {
+  // Calcula nota: acertos em perguntas fixas / QUESTÕES × 10
+  let totalAcertos = 0;
+  for (const letra in estado.respondidasPorLetra) {
+    totalAcertos += estado.respondidasPorLetra[letra].size;
+  }
+  const questoes = dadosJogo.questoes || 0;
+  const nota = questoes > 0
+    ? Math.min(10, (totalAcertos / questoes) * 10)
+    : 0;
+
   const overlay = document.getElementById('quiz');
   overlay.innerHTML = '';
   const card = document.createElement('div');
@@ -198,15 +203,18 @@ export function finalizarJogo() {
   card.innerHTML = `
     <div class="quiz-titulo" style="font-size:22px;">🏆 Você venceu!</div>
     <div class="quiz-texto">
-      Pontos: ${estado.pontuacao.toFixed(1)}<br>
+      <strong>Nota: ${nota.toFixed(1)} / 10</strong><br>
+      Acertos em perguntas: ${totalAcertos} de ${questoes}<br>
+      <br>
       Fragmentos locais (${estado.nomeMapa}): ${estado.pontosLocais[estado.nomeMapaArquivo] || 0}/${estado.metaLocal}<br>
       Fragmentos globais: ${estado.pontosGlobais}/${estado.metaGlobal}<br>
-      Perguntas respondidas: ${estado.respondidas.size}
+      Pontuação total (com mini-quiz): ${estado.pontuacao.toFixed(1)}<br>
+      Mini-quizzes respondidos: ${estado.miniquizRespondidas.size}
     </div>
   `;
   const btn = document.createElement('button');
   btn.className = 'quiz-btn';
-  btn.textContent = 'Jogar de novo';
+  btn.textContent = 'Voltar ao menu';
   btn.style.textAlign = 'center';
   btn.addEventListener('click', () => location.reload());
   card.appendChild(btn);
