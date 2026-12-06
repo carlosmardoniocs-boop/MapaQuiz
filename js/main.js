@@ -113,7 +113,8 @@ function atualizar() {
       return;
     }
     if (PORTAIS_INTERNOS.includes(letra)) {
-      if (estado.metadados['ID'] === letra) {
+      const idBlocoAtual = estado.blocoAtual?.id || '';
+      if (idBlocoAtual === letra) {
         sairPortal();
       } else {
         entrarPortalInterno(letra);
@@ -159,14 +160,12 @@ function loop(tempo) {
 export async function iniciarJogoComSessao(pasta) {
   sessao.jogo = pasta;
 
-  // 1. Carrega dados.txt do jogo
   const dados = await carregarDadosJogo(pasta);
   dadosJogo.nome = dados.nome;
   dadosJogo.questoes = dados.questoes;
   dadosJogo.pontos = dados.pontos;
   dadosJogo.falas = dados.falas;
 
-  // 2. Conta os $ reais nos mapas
   const totalReal = await contarFragmentosGlobais();
   if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
     console.warn(
@@ -176,12 +175,10 @@ export async function iniciarJogoComSessao(pasta) {
   }
   estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
 
-  // 3. Mostra falas de introdução (se houver)
   if (dadosJogo.falas) {
     await mostrarFala(dadosJogo.falas);
   }
 
-  // 4. Configura o jogo
   redimensionarCanvas();
   configurarInput(interagirComEnter);
 
@@ -214,5 +211,4 @@ export async function iniciarJogoComSessao(pasta) {
   }
 }
 
-// Entrada do app
 telaInicial();
