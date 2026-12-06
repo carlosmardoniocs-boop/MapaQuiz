@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais com desativação por "pisar e sair"
+// transicao.js — portais
 // ============================================================
 
 import { estado, TILE, PORTAIS_EXTERNOS, PORTAIS_INTERNOS } from './estado.js';
@@ -51,11 +51,42 @@ export async function transicionar(fn) {
   return sucesso;
 }
 
-// Encontra a posição de uma letra no mapa atual
+// Encontra posição de uma letra
 function acharPosicao(letra) {
   for (let l = 0; l < estado.mapa.length; l++) {
     for (let c = 0; c < estado.mapa[l].length; c++) {
       if (estado.mapa[l][c] === letra) return { lin: l, col: c };
+    }
+  }
+  return null;
+}
+
+// Spawn seguro: NUNCA em cima do portal. Se o adjacente não existir,
+// procura em raio maior. Se não achar nada, retorna null.
+function spawnSeguro(letra) {
+  const posPortal = acharPosicao(letra);
+  if (!posPortal) return null;
+
+  // Raio 1: adjacentes ortogonais
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
+    const nl = posPortal.lin + dl;
+    const nc = posPortal.col + dc;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '.') return { lin: nl, col: nc };
+  }
+  // Raio 2: 2 tiles de distância
+  for (const [dl, dc] of dirs) {
+    const nl = posPortal.lin + dl * 2;
+    const nc = posPortal.col + dc * 2;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '.') {
+      // Verifica se o tile intermediário é livre
+      const mi = posPortal.lin + dl;
+      const mj = posPortal.col + dc;
+      if (estado.mapa[mi]?.[mj] === '.') return { lin: nl, col: nc };
     }
   }
   return null;
@@ -74,24 +105,20 @@ export async function entrarPortalExterno(letra) {
     aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = nomeMapa;
     estado.nomeMapa = pack.principal.titulo;
-
     atualizarBarreirasGlobais();
 
-    const spawn = escolherSpawnAdjacente(letra);
-    if (spawn) {
-      estado.personagem.x = spawn.col * TILE;
-      estado.personagem.y = spawn.lin * TILE;
-    } else {
-      estado.personagem.x = TILE;
-      estado.personagem.y = TILE;
+    const spawn = spawnSeguro(letra);
+    if (!spawn) {
+      // Não há chão livre perto do portal — aborta
+      throw new Error(`Portal ${letra}: sem chão livre ao lado do portal`);
     }
 
+    estado.personagem.x = spawn.col * TILE;
+    estado.personagem.y = spawn.lin * TILE;
+
     estado.pilhaRetorno.push(retorno);
-    estado.tileAnterior = {
-      lin: Math.floor(estado.personagem.y / TILE),
-      col: Math.floor(estado.personagem.x / TILE),
-    };
-    // Marca o PORTAL (não o spawn) como ativo — jogador está ao lado, não em cima
+    estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
+    // portalAtivo = posição do portal (não do spawn)
     estado.portalAtivo = acharPosicao(letra);
   });
 }
@@ -115,16 +142,13 @@ export async function entrarPortalInterno(letra) {
     estado.nomeMapa = bloco.titulo;
     atualizarBarreirasGlobais();
 
-    const spawn = escolherSpawnAdjacente(letra);
-    if (spawn) {
-      estado.personagem.x = spawn.col * TILE;
-      estado.personagem.y = spawn.lin * TILE;
-    }
+    const spawn = spawnSeguro(letra);
+    if (!spawn) throw new Error(`Portal ${letra}: sem chão livre`);
+
+    estado.personagem.x = spawn.col * TILE;
+    estado.personagem.y = spawn.lin * TILE;
     estado.pilhaRetorno.push(retorno);
-    estado.tileAnterior = {
-      lin: Math.floor(estado.personagem.y / TILE),
-      col: Math.floor(estado.personagem.x / TILE),
-    };
+    estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
 }
@@ -142,7 +166,7 @@ export async function sairPortal() {
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
 
-    // Posiciona ao lado do portal de retorno (não em cima)
+    // Posiciona ao lado do portal de retorno
     let rx = retorno.x, ry = retorno.y;
     const col = Math.floor(rx / TILE);
     const lin = Math.floor(ry / TILE);
@@ -161,11 +185,7 @@ export async function sairPortal() {
     }
     estado.personagem.x = rx;
     estado.personagem.y = ry;
-    estado.tileAnterior = {
-      lin: Math.floor(ry / TILE),
-      col: Math.floor(rx / TILE),
-    };
-    // Portal ativo = posição do portal de retorno (jogador está ao lado)
+    estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
     estado.portalAtivo = { lin, col };
   });
 }
