@@ -91,7 +91,13 @@ export function escolherSpawnAdjacente(simbolo) {
 }
 
 export function aplicarMapa(mapaObj) {
+  // Antes de trocar, salva o estado atual de volta no cache
+  if (estado.blocoAtual) {
+    estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
+  }
+
   estado.mapa = mapaObj.linhas.map(l => l.slice());
+  estado.blocoAtual = mapaObj;
   estado.metadados = mapaObj.metadados;
   estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
   if (mapaObj.metadados['META_GLOBAL']) {
