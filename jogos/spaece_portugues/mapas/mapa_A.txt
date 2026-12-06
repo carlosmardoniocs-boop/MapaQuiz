@@ -21,9 +21,6 @@ Você entrou na caverna. Responda as perguntas para abrir a passagem e encontrar
 META:
 3
 
-ID:
-T
-
 2:
 Como você é inteligente!
 
@@ -54,5 +51,3 @@ Câmara Secreta
 TD:
 T
 
-T:
-Volta para Caverna dos Ecos
