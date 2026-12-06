@@ -171,17 +171,17 @@ export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
 
-  const naoVistos = lista.filter(it => !estado.miniquizRespondidas.has(`${it.pasta}/${it.id}`));
+  const naoVistos = lista.filter(it => !estado.miniquizRespondidas.has(it.id));
   const pool = naoVistos.length > 0 ? naoVistos : lista;
   const escolhido = pool[Math.floor(Math.random() * pool.length)];
 
-  const perguntas = await carregarMiniQuizArquivo(escolhido.pasta, escolhido.id);
+  const perguntas = await carregarMiniQuizArquivo(escolhido.id);
   if (!perguntas || perguntas.length === 0) return;
 
   const pergunta = perguntas[Math.floor(Math.random() * perguntas.length)];
   const { acertou } = await montarOverlay(pergunta, true);
 
-  estado.miniquizRespondidas.add(`${escolhido.pasta}/${escolhido.id}`);
+  estado.miniquizRespondidas.add(escolhido.id);
   if (acertou) estado.pontuacao += 0.5;
   else          estado.pontuacao -= 0.5;
 }
