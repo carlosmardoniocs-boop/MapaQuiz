@@ -2,10 +2,79 @@
 // parser.js — leitura de .txt
 // ============================================================
 
-import { estado, sessao } from './estado.js';
+import { estado, sessao, dadosJogo } from './estado.js';
 
 export function caminhoJogo() {
-  return `jogos/${sessao.jogo || 'spaece_portugues'}`;
+  return `jogos/${sessao.jogo || ''}`;
+}
+
+// ------------------------------------------------------------
+// Lê um arquivo de índice (lista, um por linha)
+// ------------------------------------------------------------
+export async function lerIndice(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const txt = await r.text();
+    return txt.split('\n')
+      .map(l => l.trim())
+      .filter(l => l.length > 0 && !l.startsWith('#'));
+  } catch {
+    return [];
+  }
+}
+
+// ------------------------------------------------------------
+// Parser genérico de metadados
+// ------------------------------------------------------------
+export function parseMetadados(texto) {
+  const linhas = texto.split('\n').map(l => l.trimEnd());
+  const dados = {};
+  let chaveAtual = null;
+  let buffer = [];
+
+  const flush = () => {
+    if (chaveAtual !== null) {
+      dados[chaveAtual] = buffer.join('\n').trim();
+      buffer = [];
+    }
+  };
+
+  for (const linha of linhas) {
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
+    if (m) {
+      flush();
+      chaveAtual = m[1].toUpperCase();
+      if (m[2].trim()) buffer.push(m[2]);
+      continue;
+    }
+    if (linha.trim() === '') continue;
+    if (chaveAtual) buffer.push(linha);
+  }
+  flush();
+  return dados;
+}
+
+// ------------------------------------------------------------
+// Carrega o dados.txt de um jogo
+// ------------------------------------------------------------
+export async function carregarDadosJogo(pasta) {
+  const url = `jogos/${pasta}/dados.txt`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`dados.txt não encontrado: ${url}`);
+    const txt = await r.text();
+    const dados = parseMetadados(txt);
+    return {
+      nome: dados['NOME'] || pasta,
+      questoes: parseInt(dados['QUESTÕES'] || '0', 10) || 0,
+      pontos: parseInt(dados['PONTOS'] || '0', 10) || 0,
+      falas: dados['FALAS'] || '',
+    };
+  } catch (e) {
+    console.error(e);
+    return { nome: pasta, questoes: 0, pontos: 0, falas: '' };
+  }
 }
 
 // ------------------------------------------------------------
@@ -91,6 +160,31 @@ export async function carregarMapaArquivo(nome) {
 }
 
 // ------------------------------------------------------------
+// Conta fragmentos $ em todos os mapas carregados
+// ------------------------------------------------------------
+export async function contarFragmentosGlobais() {
+  const nomesMapas = await lerIndice(`${caminhoJogo()}/mapas/index.txt`);
+  let total = 0;
+
+  for (const nomeArq of nomesMapas) {
+    try {
+      const nome = nomeArq.replace(/\.txt$/i, '');
+      const pack = await carregarMapaArquivo(nome);
+      for (const bloco of pack.todos) {
+        for (const linha of bloco.linhas) {
+          for (const cel of linha) {
+            if (cel === '$') total++;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn(`Não foi possível contar $ em ${nomeArq}:`, e.message);
+    }
+  }
+  return total;
+}
+
+// ------------------------------------------------------------
 // PERGUNTA / MINIQUIZ
 // ------------------------------------------------------------
 export function parsePergunta(texto) {
@@ -124,10 +218,7 @@ export function parsePergunta(texto) {
       if (mAlt && chaveAtual !== 'TEXTO') {
         flush();
         chaveAtual = null;
-        alternativas.push({
-          prefixo: mAlt[1].toLowerCase(),
-          texto: mAlt[2].trim(),
-        });
+        alternativas.push({ prefixo: mAlt[1].toLowerCase(), texto: mAlt[2].trim() });
         continue;
       }
 
@@ -144,10 +235,7 @@ export function parsePergunta(texto) {
     }
     flush();
 
-    if (!item || alternativas.length < 2) {
-      console.warn('Bloco inválido (sem ITEM ou < 2 alternativas)');
-      continue;
-    }
+    if (!item || alternativas.length < 2) continue;
 
     let indiceCorreto = -1;
     const respostaLower = respostaRaw.toLowerCase();
@@ -156,14 +244,10 @@ export function parsePergunta(texto) {
       if (a.prefixo === respostaLower) { indiceCorreto = i; break; }
       if (String(i) === respostaLower) { indiceCorreto = i; break; }
     }
-    if (indiceCorreto === -1) {
-      console.warn(`RESPOSTA "${respostaRaw}" não corresponde a nenhuma alternativa`);
-      continue;
-    }
+    if (indiceCorreto === -1) continue;
 
     perguntas.push({
-      textoBase,
-      item,
+      textoBase, item,
       alternativas: alternativas.map(a => a.texto),
       prefixos: alternativas.map(a => a.prefixo),
       correta: indiceCorreto,
@@ -180,10 +264,7 @@ export async function carregarPerguntasLetra(letra) {
   const url = `${caminhoJogo()}/perguntas/${letra}.txt`;
   try {
     const r = await fetch(url);
-    if (!r.ok) {
-      console.warn(`[parser] pergunta não encontrada: ${url}`);
-      return null;
-    }
+    if (!r.ok) return null;
     const texto = await r.text();
     const perguntas = parsePergunta(texto);
     estado.cachePerguntas[letra] = perguntas;
@@ -194,33 +275,31 @@ export async function carregarPerguntasLetra(letra) {
   }
 }
 
-// Mini-quiz: descobre automaticamente os arquivos existentes
+// ------------------------------------------------------------
+// MINI-QUIZ — direto em miniquiz/1.txt, 2.txt...
+// ------------------------------------------------------------
 let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
 
-  const pastas = ['portugues', 'matematica', 'ciencias', 'historia'];
   const ids = [];
-
-  for (const pasta of pastas) {
-    for (let id = 1; id <= 5; id++) {
-      const url = `${caminhoJogo()}/miniquiz/${pasta}/${id}.txt`;
-      try {
-        const r = await fetch(url, { method: 'HEAD' });
-        if (r.ok) ids.push({ pasta, id });
-      } catch { /* ignora */ }
-    }
+  for (let id = 1; id <= 30; id++) {
+    const url = `${caminhoJogo()}/miniquiz/${id}.txt`;
+    try {
+      const r = await fetch(url, { method: 'HEAD' });
+      if (r.ok) ids.push({ id });
+    } catch { /* ignora */ }
   }
 
   listaMiniQuizCache = ids;
   return ids;
 }
 
-export async function carregarMiniQuizArquivo(pasta, id) {
-  const chave = `${pasta}/${id}`;
+export async function carregarMiniQuizArquivo(id) {
+  const chave = `miniquiz_${id}`;
   if (estado.cachePerguntas[chave]) return estado.cachePerguntas[chave];
 
-  const url = `${caminhoJogo()}/miniquiz/${pasta}/${id}.txt`;
+  const url = `${caminhoJogo()}/miniquiz/${id}.txt`;
   try {
     const r = await fetch(url);
     if (!r.ok) return null;
