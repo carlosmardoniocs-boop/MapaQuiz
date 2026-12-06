@@ -3,10 +3,13 @@
 // ============================================================
 
 import {
-  estado, sessao, TILE, VELOCIDADE, PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
+  estado, sessao, dadosJogo, TILE, VELOCIDADE,
+  PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS
 } from './estado.js';
-import { carregarMapaArquivo } from './parser.js';
+import {
+  carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais
+} from './parser.js';
 import {
   aplicarMapa, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais
@@ -110,11 +113,13 @@ function atualizar() {
       return;
     }
     if (PORTAIS_INTERNOS.includes(letra)) {
-      if (estado.metadados['ID'] !== letra) {
+      if (estado.metadados['ID'] === letra) {
+        sairPortal();
+      } else {
         entrarPortalInterno(letra);
-        estado.tileAnterior = { lin, col };
-        return;
       }
+      estado.tileAnterior = { lin, col };
+      return;
     }
   }
   if (/[a-o]/.test(letra)
@@ -151,10 +156,32 @@ function loop(tempo) {
   requestAnimationFrame(loop);
 }
 
-// Chamado pelo menu quando o jogador escolhe o jogo
-export async function iniciarJogoComSessao(jogoId) {
-  sessao.jogo = jogoId;
+export async function iniciarJogoComSessao(pasta) {
+  sessao.jogo = pasta;
 
+  // 1. Carrega dados.txt do jogo
+  const dados = await carregarDadosJogo(pasta);
+  dadosJogo.nome = dados.nome;
+  dadosJogo.questoes = dados.questoes;
+  dadosJogo.pontos = dados.pontos;
+  dadosJogo.falas = dados.falas;
+
+  // 2. Conta os $ reais nos mapas
+  const totalReal = await contarFragmentosGlobais();
+  if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
+    console.warn(
+      `[aviso] dados.txt declara PONTOS: ${dadosJogo.pontos}, ` +
+      `mas os mapas têm ${totalReal} $ no total. Usando ${totalReal}.`
+    );
+  }
+  estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
+
+  // 3. Mostra falas de introdução (se houver)
+  if (dadosJogo.falas) {
+    await mostrarFala(dadosJogo.falas);
+  }
+
+  // 4. Configura o jogo
   redimensionarCanvas();
   configurarInput(interagirComEnter);
 
@@ -187,5 +214,5 @@ export async function iniciarJogoComSessao(jogoId) {
   }
 }
 
-// Entrada do app: mostra o menu
+// Entrada do app
 telaInicial();
