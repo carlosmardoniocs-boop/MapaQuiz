@@ -1,0 +1,12 @@
+NOME:
+Caverna do Dragão
+
+QUESTÕES:
+10
+
+PONTOS:
+5
+
+FALAS:
+Você acordou numa caverna escura.
+Um rugido ecoa ao longe...
