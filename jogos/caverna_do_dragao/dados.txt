@@ -2,10 +2,10 @@ NOME:
 Caverna do Dragão
 
 QUESTÕES:
-10
+4
 
 PONTOS:
-5
+3
 
 FALAS:
 Você acordou numa caverna escura.
