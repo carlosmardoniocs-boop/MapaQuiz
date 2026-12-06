@@ -2,7 +2,8 @@
 // menu.js — telas do menu
 // ============================================================
 
-import { sessao, JOGOS_DISPONIVEIS, CORES_PERSONAGEM } from './estado.js';
+import { sessao, CORES_PERSONAGEM, dadosJogo } from './estado.js';
+import { lerIndice, carregarDadosJogo } from './parser.js';
 
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
@@ -18,9 +19,6 @@ export function iniciarJogoUI() {
   gameDiv().style.display = 'flex';
 }
 
-// ------------------------------------------------------------
-// Tela inicial
-// ------------------------------------------------------------
 export function telaInicial() {
   mostrarMenu();
   const m = menuDiv();
@@ -53,9 +51,6 @@ export function telaInicial() {
   m.appendChild(lista);
 }
 
-// ------------------------------------------------------------
-// Tela professor (por enquanto só voltar)
-// ------------------------------------------------------------
 export function telaProfessor() {
   mostrarMenu();
   const m = menuDiv();
@@ -77,9 +72,6 @@ export function telaProfessor() {
   m.appendChild(btnVoltar);
 }
 
-// ------------------------------------------------------------
-// Tela turmas (lê turmas/index.txt)
-// ------------------------------------------------------------
 async function telaTurmas() {
   mostrarMenu();
   const m = menuDiv();
@@ -91,32 +83,14 @@ async function telaTurmas() {
 
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
-
-  const carregando = document.createElement('div');
-  carregando.className = 'menu-info';
-  carregando.textContent = 'Carregando turmas…';
-  lista.appendChild(carregando);
   m.appendChild(lista);
 
-  // Lê o índice de turmas
-  let nomesArquivos = [];
-  try {
-    const r = await fetch('turmas/index.txt');
-    if (r.ok) {
-      const txt = await r.text();
-      nomesArquivos = txt.split('\n')
-        .map(l => l.trim())
-        .filter(l => l.length > 0 && !l.startsWith('#'));
-    }
-  } catch { /* ignora */ }
-
-  lista.innerHTML = '';
+  const nomesArquivos = await lerIndice('turmas/index.txt');
 
   if (nomesArquivos.length === 0) {
     const aviso = document.createElement('div');
     aviso.className = 'menu-info';
-    aviso.textContent =
-      'Nenhuma turma encontrada. Crie turmas/index.txt listando os arquivos (um por linha).';
+    aviso.textContent = 'Nenhuma turma encontrada. Crie turmas/index.txt.';
     lista.appendChild(aviso);
   } else {
     for (const nomeArq of nomesArquivos) {
@@ -162,9 +136,6 @@ async function carregarTurma(url) {
   }
 }
 
-// ------------------------------------------------------------
-// Tela alunos
-// ------------------------------------------------------------
 function telaAlunos(turma) {
   mostrarMenu();
   sessao.turma = turma;
@@ -200,10 +171,7 @@ function telaAlunos(turma) {
   m.appendChild(btnVoltar);
 }
 
-// ------------------------------------------------------------
-// Tela personalização (cor + jogo)
-// ------------------------------------------------------------
-function telaPersonalizacao(aluno) {
+async function telaPersonalizacao(aluno) {
   mostrarMenu();
   sessao.aluno = aluno;
   const m = menuDiv();
@@ -218,7 +186,6 @@ function telaPersonalizacao(aluno) {
   sub.textContent = 'Escolha a cor do seu personagem';
   m.appendChild(sub);
 
-  // Cores
   const cores = document.createElement('div');
   cores.className = 'menu-cores';
 
@@ -242,24 +209,30 @@ function telaPersonalizacao(aluno) {
   subJogo.textContent = 'Escolha o jogo';
   m.appendChild(subJogo);
 
-  // Jogos
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
-
-  for (const jogo of JOGOS_DISPONIVEIS) {
-    const url = `jogos/${jogo.id}/mapas/mapa_principal.txt`;
-    fetch(url, { method: 'HEAD' }).then(r => {
-      if (r.ok) {
-        const btn = document.createElement('button');
-        btn.className = 'menu-item';
-        btn.innerHTML = `🎮 ${jogo.nome}<span class="subtitulo">Clique para jogar</span>`;
-        btn.addEventListener('click', () => iniciarJogo(jogo.id));
-        lista.appendChild(btn);
-      }
-    }).catch(() => { /* jogo não existe, ignora */ });
-  }
-
   m.appendChild(lista);
+
+  // Lê jogos/index.txt (lista de pastas)
+  const pastas = await lerIndice('jogos/index.txt');
+
+  if (pastas.length === 0) {
+    const aviso = document.createElement('div');
+    aviso.className = 'menu-info';
+    aviso.textContent = 'Nenhum jogo encontrado. Crie jogos/index.txt.';
+    lista.appendChild(aviso);
+  } else {
+    for (const pasta of pastas) {
+      const dados = await carregarDadosJogo(pasta);
+      if (!dados || !dados.nome) continue;
+
+      const btn = document.createElement('button');
+      btn.className = 'menu-item';
+      btn.innerHTML = `🎮 ${dados.nome}<span class="subtitulo">Clique para jogar</span>`;
+      btn.addEventListener('click', () => iniciarJogo(pasta));
+      lista.appendChild(btn);
+    }
+  }
 
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
@@ -268,12 +241,9 @@ function telaPersonalizacao(aluno) {
   m.appendChild(btnVoltar);
 }
 
-// ------------------------------------------------------------
-// Iniciar jogo
-// ------------------------------------------------------------
-async function iniciarJogo(jogoId) {
-  sessao.jogo = jogoId;
+async function iniciarJogo(pasta) {
+  sessao.jogo = pasta;
   const { iniciarJogoComSessao } = await import('./main.js');
   iniciarJogoUI();
-  iniciarJogoComSessao(jogoId);
+  iniciarJogoComSessao(pasta);
 }
