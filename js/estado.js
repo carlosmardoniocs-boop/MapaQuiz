@@ -4,8 +4,8 @@
 
 export const TILE = 40;
 export const VELOCIDADE = 4;
-export const PASSOS_POR_MINQUIZ = 3;
-export const CHANCE_MINQUIZ = 0.5;
+export const PASSOS_POR_MINQUIZ = 10;
+export const CHANCE_MINQUIZ = 0.005;
 
 export const CORES_PERSONAGEM = [
   '#3366ff', '#ff3333', '#33cc33', '#ffcc00', '#cc33ff', '#ff6600',
