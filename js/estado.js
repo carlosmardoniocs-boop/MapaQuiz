@@ -2,27 +2,13 @@
 // estado.js — estado global + constantes
 // ============================================================
 
-export const JOGO_ATUAL = 'spaece_portugues';
 export const TILE = 40;
 export const VELOCIDADE = 4;
 export const PASSOS_POR_MINQUIZ = 10;
 export const CHANCE_MINQUIZ = 0.005;
-export const META_GLOBAL_PADRAO = 10;
 
-// Jogos disponíveis (pastas em jogos/). Adicione aqui quando criar novos.
-export const JOGOS_DISPONIVEIS = [
-  { id: 'spaece_portugues', nome: 'SPAECE Português' },
-  // { id: 'spaece_matematica', nome: 'SPAECE Matemática' },
-];
-
-// Cores do quadrado (personagem)
 export const CORES_PERSONAGEM = [
-  '#3366ff',  // azul
-  '#ff3333',  // vermelho
-  '#33cc33',  // verde
-  '#ffcc00',  // amarelo
-  '#cc33ff',  // roxo
-  '#ff6600',  // laranja
+  '#3366ff', '#ff3333', '#33cc33', '#ffcc00', '#cc33ff', '#ff6600',
 ];
 
 export const SIMB = {
@@ -45,12 +31,20 @@ export const CORES = {
   '$': '#ff8c00', '@': '#ffffff', '!': '#00d0a0', '&': '#c00080',
 };
 
-// Sessão atual (turma, aluno, cor, jogo escolhido)
+// Sessão atual
 export const sessao = {
   turma: null,
   aluno: null,
   corPersonagem: '#3366ff',
   jogo: null,
+};
+
+// Dados do jogo (vem do dados.txt de cada pasta)
+export const dadosJogo = {
+  nome: '',
+  questoes: 0,     // QUESTÕES: (para cálculo da nota)
+  pontos: 0,       // PONTOS: (declarado no dados.txt)
+  falas: '',       // FALAS: (texto de introdução)
 };
 
 // Estado do jogo
@@ -64,7 +58,7 @@ export const estado = {
   pontosLocais: {},
   metaLocal: 0,
   pontosGlobais: 0,
-  metaGlobal: META_GLOBAL_PADRAO,
+  metaGlobal: 0,
 
   teclas: { up: false, down: false, left: false, right: false },
   carregado: false,
