@@ -48,5 +48,8 @@ Ir para Câmara Secreta
 TÍTULO:
 Câmara Secreta
 
+TD:
+T
+
 T:
 Volta para Caverna dos Ecos
