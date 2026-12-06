@@ -160,7 +160,7 @@ export async function carregarMapaArquivo(nome) {
 }
 
 // ------------------------------------------------------------
-// Conta fragmentos $ em todos os mapas carregados
+// Conta fragmentos $ em todos os mapas listados no index
 // ------------------------------------------------------------
 export async function contarFragmentosGlobais() {
   const nomesMapas = await lerIndice(`${caminhoJogo()}/mapas/index.txt`);
@@ -185,7 +185,7 @@ export async function contarFragmentosGlobais() {
 }
 
 // ------------------------------------------------------------
-// PERGUNTA / MINIQUIZ
+// PERGUNTA
 // ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
@@ -276,20 +276,17 @@ export async function carregarPerguntasLetra(letra) {
 }
 
 // ------------------------------------------------------------
-// MINI-QUIZ — direto em miniquiz/1.txt, 2.txt...
+// MINI-QUIZ (única área — lê de miniquiz/index.txt)
 // ------------------------------------------------------------
 let listaMiniQuizCache = null;
+
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
 
-  const ids = [];
-  for (let id = 1; id <= 30; id++) {
-    const url = `${caminhoJogo()}/miniquiz/${id}.txt`;
-    try {
-      const r = await fetch(url, { method: 'HEAD' });
-      if (r.ok) ids.push({ id });
-    } catch { /* ignora */ }
-  }
+  const nomesArquivos = await lerIndice(`${caminhoJogo()}/miniquiz/index.txt`);
+  const ids = nomesArquivos.map(nomeArq => ({
+    id: nomeArq.replace(/\.txt$/i, ''),
+  }));
 
   listaMiniQuizCache = ids;
   return ids;
