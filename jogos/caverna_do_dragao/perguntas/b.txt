@@ -1,0 +1,13 @@
+ITEM:
+Em "Ela fala muito bem", a palavra "bem" é:
+
+a - adjetivo
+b - substantivo
+c - advérbio
+d - pronome
+
+RESPOSTA:
+c
+
+EXPLICAÇÃO:
+"Bem" modifica o verbo "fala", portanto é advérbio de modo.
