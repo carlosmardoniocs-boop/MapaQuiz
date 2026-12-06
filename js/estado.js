@@ -31,7 +31,6 @@ export const CORES = {
   '$': '#ff8c00', '@': '#ffffff', '!': '#00d0a0', '&': '#c00080',
 };
 
-// Sessão atual
 export const sessao = {
   turma: null,
   aluno: null,
@@ -39,15 +38,13 @@ export const sessao = {
   jogo: null,
 };
 
-// Dados do jogo (vem do dados.txt de cada pasta)
 export const dadosJogo = {
   nome: '',
-  questoes: 0,     // QUESTÕES: (para cálculo da nota)
-  pontos: 0,       // PONTOS: (declarado no dados.txt)
-  falas: '',       // FALAS: (texto de introdução)
+  questoes: 0,
+  pontos: 0,
+  falas: '',
 };
 
-// Estado do jogo
 export const estado = {
   mapa: [],
   nomeMapa: 'mapa_principal',
@@ -59,6 +56,8 @@ export const estado = {
   metaLocal: 0,
   pontosGlobais: 0,
   metaGlobal: 0,
+
+  blocoAtual: null,
 
   teclas: { up: false, down: false, left: false, right: false },
   carregado: false,
