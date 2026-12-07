@@ -1,14 +1,21 @@
 // ============================================================
-// quiz.js — overlay de pergunta, mini-quiz e falas
+// quiz.js — overlay de pergunta, mini-quiz, desafio e falas
 // ============================================================
 
-import { estado } from './estado.js';
+import { estado, CHANCES_INICIAIS } from './estado.js';
 import {
   carregarPerguntasLetra, descobrirMiniQuiz, carregarMiniQuizArquivo
 } from './parser.js';
-import { destruirBarreiraAdjacente } from './mapa.js';
+import {
+  destruirBarreiraAdjacente, removerInimigo,
+  resetarInimigoOrigem, moverJogadorForaRaio
+} from './mapa.js';
 
-function montarOverlay(pergunta, ehMini) {
+// ------------------------------------------------------------
+// Overlay genérico (pergunta / mini-quiz / desafio)
+// batalha (opcional): { nome, hp, hpMax, chances, chancesMax }
+// ------------------------------------------------------------
+function montarOverlay(pergunta, ehMini, batalha) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
     const overlay = document.getElementById('quiz');
@@ -16,6 +23,20 @@ function montarOverlay(pergunta, ehMini) {
 
     const card = document.createElement('div');
     card.className = 'quiz-card' + (ehMini ? ' mini' : '');
+
+    // Header de batalha (só em desafio)
+    if (batalha) {
+      const header = document.createElement('div');
+      header.style.cssText =
+        'display:flex;justify-content:space-between;gap:10px;padding:10px 12px;' +
+        'background:#fff0f0;border-radius:8px;border-left:4px solid #c00;' +
+        'font-size:14px;font-weight:bold;margin-bottom:8px;';
+      header.innerHTML = `
+        <div style="color:#c00;">👹 ${batalha.nome}: ${batalha.hp}/${batalha.hpMax} HP</div>
+        <div style="color:#06a;">❤️ ${batalha.chances}/${batalha.chancesMax}</div>
+      `;
+      card.appendChild(header);
+    }
 
     if (pergunta.textoBase) {
       const texto = document.createElement('div');
@@ -75,54 +96,12 @@ function montarOverlay(pergunta, ehMini) {
   });
 }
 
-// Overlay de "arquivo não encontrado" — para o jogador não ficar no silêncio
-function mostrarErroArquivo(letra) {
-  return new Promise(resolve => {
-    estado.perguntaAberta = true;
-    const overlay = document.getElementById('quiz');
-    overlay.innerHTML = '';
-
-    const card = document.createElement('div');
-    card.className = 'quiz-card';
-
-    const titulo = document.createElement('div');
-    titulo.className = 'quiz-titulo';
-    titulo.textContent = `⚠ Pergunta '${letra}' não encontrada`;
-    card.appendChild(titulo);
-
-    const info = document.createElement('div');
-    info.className = 'quiz-texto';
-    info.textContent =
-      `Esperado em: jogos/spaece_portugues/perguntas/${letra}.txt\n\n` +
-      `Verifique no GitHub se o arquivo está nesse caminho exato.`;
-    info.style.whiteSpace = 'pre-wrap';
-    info.style.fontSize = '12px';
-    card.appendChild(info);
-
-    const btn = document.createElement('button');
-    btn.className = 'quiz-btn';
-    btn.textContent = 'OK';
-    btn.style.textAlign = 'center';
-    btn.addEventListener('click', () => {
-      overlay.style.display = 'none';
-      estado.perguntaAberta = false;
-      estado.cooldownPergunta = performance.now() + 400;
-      resolve();
-    });
-    card.appendChild(btn);
-    overlay.appendChild(card);
-    overlay.style.display = 'flex';
-  });
-}
-
+// ------------------------------------------------------------
+// Pergunta fixa (letra a-o) — mostra todas as perguntas do arquivo
+// ------------------------------------------------------------
 export async function abrirPergunta(letra) {
-  console.log(`[quiz] abrirPergunta('${letra}') chamada`);
-
   const lista = await carregarPerguntasLetra(letra);
-  if (!lista || lista.length === 0) {
-    await mostrarErroArquivo(letra);
-    return;
-  }
+  if (!lista || lista.length === 0) return;
 
   if (!estado.respondidasPorLetra) estado.respondidasPorLetra = {};
   if (!estado.respondidasPorLetra[letra]) estado.respondidasPorLetra[letra] = new Set();
@@ -167,6 +146,9 @@ export async function abrirPergunta(letra) {
   }
 }
 
+// ------------------------------------------------------------
+// Mini-quiz (fora de combate) — afeta Vida ao errar
+// ------------------------------------------------------------
 export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
@@ -182,10 +164,73 @@ export async function dispararMiniQuiz() {
   const { acertou } = await montarOverlay(pergunta, true);
 
   estado.miniquizRespondidas.add(escolhido.id);
-  if (acertou) estado.pontuacao += 0.5;
-  else          estado.pontuacao -= 0.5;
+  if (acertou) {
+    estado.pontuacao += 0.5;
+  } else {
+    estado.pontuacao -= 0.5;
+    estado.vida = Math.max(0, estado.vida - 1);
+  }
 }
 
+// ------------------------------------------------------------
+// DESAFIO (batalha contra minion/chefe)
+// ------------------------------------------------------------
+export async function dispararDesafio(inimigo) {
+  if (estado.desafioAberto) return;
+  estado.desafioAberto = true;
+
+  const id = inimigo.tipo === 'chefe' ? 'chefe' : inimigo.simbolo;
+  const perguntas = await carregarMiniQuizArquivo(id);
+
+  if (!perguntas || perguntas.length === 0) {
+    console.warn(`Desafio ${id}: sem perguntas em miniquiz/${id}.txt`);
+    estado.desafioAberto = false;
+    return;
+  }
+
+  let hpInimigo = inimigo.hp;
+  let chances = CHANCES_INICIAIS;
+  estado.chancesDesafio = chances;
+
+  const nomeInimigo = inimigo.tipo === 'chefe' ? 'CHEFE' : `MINION ${inimigo.simbolo}`;
+
+  while (hpInimigo > 0 && chances > 0) {
+    const pergunta = perguntas[Math.floor(Math.random() * perguntas.length)];
+    const { acertou } = await montarOverlay(pergunta, false, {
+      nome: nomeInimigo,
+      hp: hpInimigo,
+      hpMax: inimigo.hpMax,
+      chances: chances,
+      chancesMax: CHANCES_INICIAIS,
+    });
+
+    if (acertou) {
+      hpInimigo--;
+      inimigo.hp = hpInimigo;
+    } else {
+      chances--;
+      estado.chancesDesafio = chances;
+    }
+  }
+
+  estado.desafioAberto = false;
+
+  if (hpInimigo <= 0) {
+    // Vitória
+    estado.pontuacao += inimigo.pontos;
+    removerInimigo(inimigo);
+  } else {
+    // Derrota
+    estado.pontuacao -= inimigo.pontos;
+    estado.vida = Math.max(0, estado.vida - 1);
+    resetarInimigoOrigem(inimigo);
+    moverJogadorForaRaio(inimigo);
+  }
+}
+
+// ------------------------------------------------------------
+// Overlay simples de fala
+// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
