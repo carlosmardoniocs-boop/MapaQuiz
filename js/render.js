@@ -36,11 +36,11 @@ function corDoBloco(bloco) {
   if (/[P-Z]/.test(bloco)) return '#aa3333';
   if (/[a-o]/.test(bloco)) return '#00b400';
   if (/[p-z]/.test(bloco)) return '#d0a0ff';
-  if (/[1-6]/.test(bloco)) return '#ff9933';   // NPC
-  if (bloco === '7') return '#ff6666';          // minion 7
-  if (bloco === '8') return '#ff4488';          // minion 8
-  if (bloco === '9') return '#cc3366';          // minion 9
-  if (bloco === '0') return '#990033';          // minion 0
+  if (/[1-6]/.test(bloco)) return '#ff9933';
+  if (bloco === '7') return '#ff6666';
+  if (bloco === '8') return '#ff4488';
+  if (bloco === '9') return '#cc3366';
+  if (bloco === '0') return '#990033';
   return null;
 }
 
