@@ -10,12 +10,21 @@ export function configurarInput(onEnter) {
     w: 'up', s: 'down', a: 'left', d: 'right',
     W: 'up', S: 'down', A: 'left', D: 'right',
   };
+
   window.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { onEnter(); return; }
+    // ENTER sempre dispara (para fechar overlays ou interagir)
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onEnter();
+      return;
+    }
+
+    // Setas/WASD só se o jogo não estiver bloqueado
     if (estado.perguntaAberta || estado.emTransicao) return;
     const dir = mapaTeclas[e.key];
     if (dir) { estado.teclas[dir] = true; e.preventDefault(); }
   });
+
   window.addEventListener('keyup', e => {
     const dir = mapaTeclas[e.key];
     if (dir) { estado.teclas[dir] = false; e.preventDefault(); }
