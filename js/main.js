@@ -81,7 +81,6 @@ async function verificarInimigos() {
 
   const player = tileAtual();
 
-  // 1. Fala do chefe (dist ≤ 5)
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
@@ -92,7 +91,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 2. Fala do minion (entrada no raio) + início de perseguição
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'chefe' || ini.falaDisparada) continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
@@ -107,7 +105,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 3. Desafio (adjacente)
   for (const ini of estado.inimigos) {
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
     if (dist === 1) {
@@ -116,7 +113,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 4. Fuga: se perseguindo e dist > raio, volta à origem
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
@@ -183,29 +179,37 @@ function atualizar() {
     const letra = estado.mapa[tile.lin][tile.col];
     const agora = performance.now();
 
+    // 1. Fragmento local
     if (letra === SIMB.FRAGMENTO_LOCAL) {
       coletarLocal(tile.lin, tile.col);
-    } else if (letra === SIMB.FRAGMENTO_GLOBAL) {
+    }
+    // 2. Fragmento global
+    else if (letra === SIMB.FRAGMENTO_GLOBAL) {
       coletarGlobal(tile.lin, tile.col);
-    } else if (letra === SIMB.SAIDA) {
+    }
+    // 3. Saída
+    else if (letra === SIMB.SAIDA) {
       finalizarJogo();
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
-    } else if (!estado.portalAtivo) {
-      if (PORTAIS_EXTERNOS.includes(letra)) {
-        if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
-        else entrarPortalExterno(letra);
-        estado.tileAnterior = { lin: tile.lin, col: tile.col };
-        return;
-      }
-      if (PORTAIS_INTERNOS.includes(letra)) {
-        const idBlocoAtual = estado.blocoAtual?.id || '';
-        if (idBlocoAtual === letra) sairPortal();
-        else entrarPortalInterno(letra);
-        estado.tileAnterior = { lin: tile.lin, col: tile.col };
-        return;
-      }
-    } else if (/[a-o]/.test(letra)
+    }
+    // 4. Portal externo (só se a letra É portal)
+    else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
+      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
+      else entrarPortalExterno(letra);
+      estado.tileAnterior = { lin: tile.lin, col: tile.col };
+      return;
+    }
+    // 5. Portal interno (só se a letra É portal)
+    else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
+      const idBlocoAtual = estado.blocoAtual?.id || '';
+      if (idBlocoAtual === letra) sairPortal();
+      else entrarPortalInterno(letra);
+      estado.tileAnterior = { lin: tile.lin, col: tile.col };
+      return;
+    }
+    // 6. Pergunta fixa (independente dos portais — bug corrigido)
+    else if (/[a-o]/.test(letra)
         && !estado.respondidas.has(letra)
         && agora >= estado.cooldownPergunta) {
       abrirPergunta(letra);
@@ -224,9 +228,21 @@ function atualizar() {
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
+// ------------------------------------------------------------
+// ENTER (interagir com NPC)
+// ------------------------------------------------------------
 async function interagirComEnter() {
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
+  console.log('[ENTER] chamado. perguntaAberta =', estado.perguntaAberta,
+              '| desafioAberto =', estado.desafioAberto);
+
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) {
+    console.log('[ENTER] bloqueado (jogo ocupado)');
+    return;
+  }
+
   const { lin, col } = tileAtual();
+  console.log(`[ENTER] jogador em (${lin}, ${col})`);
+
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = lin + dl, nc = col + dc;
@@ -235,9 +251,16 @@ async function interagirComEnter() {
     const s = estado.mapa[nl][nc];
     if (NPCS.includes(s)) {
       const fala = estado.metadados[s];
-      if (fala) { await mostrarFala(fala); return; }
+      console.log(`[ENTER] NPC '${s}' adjacente. Fala:`, fala);
+      if (fala) {
+        await mostrarFala(fala);
+        return;
+      } else {
+        console.warn(`[ENTER] NPC '${s}' sem fala em metadados`);
+      }
     }
   }
+  console.log('[ENTER] nenhum NPC adjacente');
 }
 
 let ultimoTempo = 0;
