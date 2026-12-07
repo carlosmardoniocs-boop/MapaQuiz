@@ -1,29 +1,34 @@
 // ============================================================
-// main.js — entrada + loop
+// main.js — entrada + loop + perseguição + desafios
 // ============================================================
 
 import {
   estado, sessao, dadosJogo, TILE, VELOCIDADE,
   PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
-  PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS
+  PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS,
+  RAIO_FALA_CHEFE, reiniciarVida
 } from './estado.js';
 import {
   carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais
 } from './parser.js';
 import {
   aplicarMapa, encontrarArroba, colideComParede, tileAtual,
-  atualizarBarreirasLocais, atualizarBarreirasGlobais
+  atualizarBarreirasLocais, atualizarBarreirasGlobais,
+  moverInimigoNoMapa, resetarInimigoOrigem
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
 import {
   entrarPortalExterno, entrarPortalInterno, sairPortal, finalizarJogo
 } from './transicao.js';
-import { abrirPergunta, dispararMiniQuiz, mostrarFala } from './quiz.js';
+import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
 
+// ------------------------------------------------------------
+// Coleta de fragmentos
+// ------------------------------------------------------------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
@@ -39,9 +44,112 @@ function coletarGlobal(lin, col) {
   atualizarBarreirasGlobais();
 }
 
-function atualizar() {
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
+// ------------------------------------------------------------
+// Movimento dos inimigos perseguindo
+// ------------------------------------------------------------
+function moverInimigosPerseguindo() {
+  const player = tileAtual();
 
+  for (const ini of estado.inimigos) {
+    if (ini.estado !== 'perseguindo') continue;
+
+    const dl = player.lin - ini.lin;
+    const dc = player.col - ini.col;
+
+    const tentativas = [];
+    if (Math.abs(dl) > Math.abs(dc)) {
+      if (dl !== 0) tentativas.push({ dl: Math.sign(dl), dc: 0 });
+      if (dc !== 0) tentativas.push({ dl: 0, dc: Math.sign(dc) });
+    } else {
+      if (dc !== 0) tentativas.push({ dl: 0, dc: Math.sign(dc) });
+      if (dl !== 0) tentativas.push({ dl: Math.sign(dl), dc: 0 });
+    }
+
+    for (const t of tentativas) {
+      const nl = ini.lin + t.dl;
+      const nc = ini.col + t.dc;
+
+      if (nl < 0 || nl >= estado.mapa.length) continue;
+      if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+      if (nl === player.lin && nc === player.col) continue;
+
+      const cel = estado.mapa[nl][nc];
+      if (cel !== '.' && cel !== '+' && cel !== '$') continue;
+
+      moverInimigoNoMapa(ini, nl, nc);
+      break;
+    }
+  }
+}
+
+// ------------------------------------------------------------
+// Verifica falas e desafios dos inimigos
+// ------------------------------------------------------------
+async function verificarInimigos() {
+  if (estado.perguntaAberta || estado.desafioAberto) return;
+
+  const player = tileAtual();
+
+  // 1. Fala do chefe (dist ≤ 5)
+  for (const ini of estado.inimigos) {
+    if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
+    const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
+    if (dist <= RAIO_FALA_CHEFE && estado.metadados['&']) {
+      ini.falaDisparada = true;
+      await mostrarFala(estado.metadados['&']);
+      return;
+    }
+  }
+
+  // 2. Fala do minion (entrada no raio) + início de perseguição
+  for (const ini of estado.inimigos) {
+    if (ini.tipo === 'chefe' || ini.falaDisparada) continue;
+    const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
+    if (dist <= ini.raio) {
+      ini.falaDisparada = true;
+      ini.estado = 'perseguindo';
+      estado.perseguindo = ini;
+      if (estado.metadados[ini.simbolo]) {
+        await mostrarFala(estado.metadados[ini.simbolo]);
+        return;
+      }
+    }
+  }
+
+  // 3. Desafio (adjacente)
+  for (const ini of estado.inimigos) {
+    const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
+    if (dist === 1) {
+      await dispararDesafio(ini);
+      return;
+    }
+  }
+
+  // 4. Fuga: se perseguindo e dist > raio, volta à origem
+  for (const ini of estado.inimigos) {
+    if (ini.estado !== 'perseguindo') continue;
+    const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
+    if (dist > ini.raio) {
+      ini.estado = 'parado';
+      if (estado.perseguindo === ini) estado.perseguindo = null;
+      resetarInimigoOrigem(ini);
+
+      const distOrigem = Math.abs(ini.origemLin - player.lin) + Math.abs(ini.origemCol - player.col);
+      if (distOrigem <= ini.raio) {
+        const { moverJogadorForaRaio } = await import('./mapa.js');
+        moverJogadorForaRaio(ini);
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------
+// Atualização principal
+// ------------------------------------------------------------
+function atualizar() {
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
+
+  // Movimento
   let dx = 0, dy = 0;
   if (estado.teclas.left)  dx -= VELOCIDADE;
   if (estado.teclas.right) dx += VELOCIDADE;
@@ -62,6 +170,7 @@ function atualizar() {
     }
   }
 
+  // Mini-quiz
   if (moveu) {
     estado.passos++;
     if (estado.passos >= PASSOS_POR_MINQUIZ) {
@@ -73,66 +182,70 @@ function atualizar() {
     }
   }
 
-  const { lin, col } = tileAtual();
-  if (lin < 0 || lin >= estado.mapa.length) return;
-  if (col < 0 || col >= estado.mapa[lin].length) return;
-
-  const letra = estado.mapa[lin][col];
+  const tile = tileAtual();
   const mudouTile = !estado.tileAnterior
-    || estado.tileAnterior.lin !== lin
-    || estado.tileAnterior.col !== col;
-  const agora = performance.now();
+    || estado.tileAnterior.lin !== tile.lin
+    || estado.tileAnterior.col !== tile.col;
 
-  if (!mudouTile) { estado.tileAnterior = { lin, col }; return; }
+  if (mudouTile) {
+    estado.tileMoves = (estado.tileMoves || 0) + 1;
 
-  if (estado.portalAtivo
-      && (estado.portalAtivo.lin !== lin || estado.portalAtivo.col !== col)) {
-    estado.portalAtivo = null;
-  }
-
-  if (letra === SIMB.FRAGMENTO_LOCAL) {
-    coletarLocal(lin, col);
-    estado.tileAnterior = { lin, col };
-    return;
-  }
-  if (letra === SIMB.FRAGMENTO_GLOBAL) {
-    coletarGlobal(lin, col);
-    estado.tileAnterior = { lin, col };
-    return;
-  }
-  if (letra === SIMB.SAIDA) {
-    finalizarJogo();
-    estado.tileAnterior = { lin, col };
-    return;
-  }
-  if (!estado.portalAtivo) {
-    if (PORTAIS_EXTERNOS.includes(letra)) {
-      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
-      else entrarPortalExterno(letra);
-      estado.tileAnterior = { lin, col };
-      return;
+    if (estado.portalAtivo
+        && (estado.portalAtivo.lin !== tile.lin || estado.portalAtivo.col !== tile.col)) {
+      estado.portalAtivo = null;
     }
-    if (PORTAIS_INTERNOS.includes(letra)) {
-      const idBlocoAtual = estado.blocoAtual?.id || '';
-      if (idBlocoAtual === letra) {
-        sairPortal();
-      } else {
-        entrarPortalInterno(letra);
+
+    const letra = estado.mapa[tile.lin][tile.col];
+    const agora = performance.now();
+
+    if (letra === SIMB.FRAGMENTO_LOCAL) {
+      coletarLocal(tile.lin, tile.col);
+    } else if (letra === SIMB.FRAGMENTO_GLOBAL) {
+      coletarGlobal(tile.lin, tile.col);
+    } else if (letra === SIMB.SAIDA) {
+      finalizarJogo();
+      estado.tileAnterior = { lin: tile.lin, col: tile.col };
+      return;
+    } else if (!estado.portalAtivo) {
+      if (PORTAIS_EXTERNOS.includes(letra)) {
+        if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
+        else entrarPortalExterno(letra);
+        estado.tileAnterior = { lin: tile.lin, col: tile.col };
+        return;
       }
-      estado.tileAnterior = { lin, col };
+      if (PORTAIS_INTERNOS.includes(letra)) {
+        const idBlocoAtual = estado.blocoAtual?.id || '';
+        if (idBlocoAtual === letra) sairPortal();
+        else entrarPortalInterno(letra);
+        estado.tileAnterior = { lin: tile.lin, col: tile.col };
+        return;
+      }
+    } else if (/[a-o]/.test(letra)
+        && !estado.respondidas.has(letra)
+        && agora >= estado.cooldownPergunta) {
+      abrirPergunta(letra);
+      estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     }
   }
-  if (/[a-o]/.test(letra)
-      && !estado.respondidas.has(letra)
-      && agora >= estado.cooldownPergunta) {
-    abrirPergunta(letra);
+
+  // Move inimigos (a cada 2 tiles do jogador)
+  if (estado.tileMoves >= 2) {
+    estado.tileMoves = 0;
+    moverInimigosPerseguindo();
   }
-  estado.tileAnterior = { lin, col };
+
+  // Verifica inimigos
+  verificarInimigos().catch(console.error);
+
+  estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
+// ------------------------------------------------------------
+// ENTER (interagir com NPC)
+// ------------------------------------------------------------
 async function interagirComEnter() {
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta) return;
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
   const { lin, col } = tileAtual();
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
@@ -140,13 +253,16 @@ async function interagirComEnter() {
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     const s = estado.mapa[nl][nc];
-    if (NPCS.includes(s) || MINIONS.includes(s) || s === SIMB.CHEFE) {
+    if (NPCS.includes(s)) {
       const fala = estado.metadados[s];
       if (fala) { await mostrarFala(fala); return; }
     }
   }
 }
 
+// ------------------------------------------------------------
+// Loop
+// ------------------------------------------------------------
 let ultimoTempo = 0;
 function loop(tempo) {
   if (tempo - ultimoTempo >= 16) {
@@ -157,8 +273,12 @@ function loop(tempo) {
   requestAnimationFrame(loop);
 }
 
+// ------------------------------------------------------------
+// Iniciar jogo
+// ------------------------------------------------------------
 export async function iniciarJogoComSessao(pasta) {
   sessao.jogo = pasta;
+  reiniciarVida();
 
   const dados = await carregarDadosJogo(pasta);
   dadosJogo.nome = dados.nome;
@@ -197,6 +317,7 @@ export async function iniciarJogoComSessao(pasta) {
       estado.personagem.y = spawn.lin * TILE;
     }
     estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
+    estado.tileMoves = 0;
 
     atualizarBarreirasGlobais();
     esconderLoading();
