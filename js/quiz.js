@@ -11,6 +11,32 @@ import {
   resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
 
+// ------------------------------------------------------------
+// Sorteia pergunta sem repetir até esgotar todas
+// chave: identificador único (ex: 'miniquiz_1', 'desafio_7')
+// ------------------------------------------------------------
+function sortearPergunta(chave, perguntas) {
+  if (!estado.perguntasUsadas[chave]) {
+    estado.perguntasUsadas[chave] = new Set();
+  }
+  const usadas = estado.perguntasUsadas[chave];
+
+  // Se todas já foram usadas, reseta
+  if (usadas.size >= perguntas.length) usadas.clear();
+
+  const disponiveis = [];
+  for (let i = 0; i < perguntas.length; i++) {
+    if (!usadas.has(i)) disponiveis.push(i);
+  }
+
+  const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+  usadas.add(idx);
+  return perguntas[idx];
+}
+
+// ------------------------------------------------------------
+// Overlay genérico
+// ------------------------------------------------------------
 function montarOverlay(pergunta, ehMini, batalha) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -91,6 +117,9 @@ function montarOverlay(pergunta, ehMini, batalha) {
   });
 }
 
+// ------------------------------------------------------------
+// Pergunta fixa (a-o)
+// ------------------------------------------------------------
 export async function abrirPergunta(letra) {
   const lista = await carregarPerguntasLetra(letra);
   if (!lista || lista.length === 0) return;
@@ -138,6 +167,9 @@ export async function abrirPergunta(letra) {
   }
 }
 
+// ------------------------------------------------------------
+// Mini-quiz (fora de combate)
+// ------------------------------------------------------------
 export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
@@ -149,7 +181,7 @@ export async function dispararMiniQuiz() {
   const perguntas = await carregarMiniQuizArquivo(escolhido.id);
   if (!perguntas || perguntas.length === 0) return;
 
-  const pergunta = perguntas[Math.floor(Math.random() * perguntas.length)];
+  const pergunta = sortearPergunta(`miniquiz_${escolhido.id}`, perguntas);
   const { acertou } = await montarOverlay(pergunta, true);
 
   estado.miniquizRespondidas.add(escolhido.id);
@@ -161,9 +193,15 @@ export async function dispararMiniQuiz() {
   }
 }
 
+// ------------------------------------------------------------
+// Desafio (batalha)
+// ------------------------------------------------------------
 export async function dispararDesafio(inimigo) {
   if (estado.desafioAberto) return;
   estado.desafioAberto = true;
+
+  // Reseta HP do inimigo para o máximo a cada novo desafio
+  inimigo.hp = inimigo.hpMax;
 
   const id = inimigo.tipo === 'chefe' ? 'chefe' : inimigo.simbolo;
   const perguntas = await carregarMiniQuizArquivo(id);
@@ -181,7 +219,7 @@ export async function dispararDesafio(inimigo) {
   const nomeInimigo = inimigo.tipo === 'chefe' ? 'CHEFE' : `MINION ${inimigo.simbolo}`;
 
   while (hpInimigo > 0 && chances > 0) {
-    const pergunta = perguntas[Math.floor(Math.random() * perguntas.length)];
+    const pergunta = sortearPergunta(`desafio_${id}`, perguntas);
     const { acertou } = await montarOverlay(pergunta, false, {
       nome: nomeInimigo,
       hp: hpInimigo,
@@ -213,7 +251,7 @@ export async function dispararDesafio(inimigo) {
 }
 
 // ------------------------------------------------------------
-// Fala — agora com suporte a ENTER para fechar
+// Fala
 // ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
