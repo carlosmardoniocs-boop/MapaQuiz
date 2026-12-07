@@ -29,15 +29,15 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
+  // Minions e chefe: NÃO desenhar como tile (são desenhados em pixels)
+  if (MINIONS.includes(bloco) || bloco === '&') return '#ffffff';  // chão branco
   if (CORES[bloco]) return CORES[bloco];
   if (bloco === '!') return '#00d0a0';
-  if (bloco === '&') return '#c00080';
   if (/[A-O]/.test(bloco)) return '#ff3333';
   if (/[P-Z]/.test(bloco)) return '#aa3333';
   if (/[a-o]/.test(bloco)) return '#00b400';
   if (/[p-z]/.test(bloco)) return '#d0a0ff';
   if (/[1-6]/.test(bloco)) return '#ff9933';
-  if (/[7-9]/.test(bloco) || bloco === '0') return '#ff6666';  // minions e chefe especiais
   return null;
 }
 
@@ -80,13 +80,10 @@ export function desenhar() {
   const linIni = Math.max(0, Math.floor(camY / ts) - 1);
   const linFim = Math.min(estado.mapa.length, Math.ceil((camY + H) / ts) + 1);
 
-  // Desenha tiles (pulando os que contêm símbolo de minion/chefe — eles serão desenhados como entidades)
   for (let lin = linIni; lin < linFim; lin++) {
     for (let col = colIni; col < colFim; col++) {
       if (col >= estado.mapa[lin].length) continue;
       const bloco = estado.mapa[lin][col];
-      // Pula minions e chefe (são desenhados separadamente)
-      if (MINIONS.includes(bloco) || bloco === '&') continue;
       const cor = corDoBloco(bloco);
       if (!cor) continue;
       const px = col * ts - camX;
@@ -96,7 +93,7 @@ export function desenhar() {
     }
   }
 
-  // Desenha inimigos em movimento suave
+  // Desenha inimigos em pixels (suave)
   for (const ini of estado.inimigos) {
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
