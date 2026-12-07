@@ -2,7 +2,7 @@
 // render.js — desenho no canvas
 // ============================================================
 
-import { estado, sessao, TILE, CORES } from './estado.js';
+import { estado, sessao, TILE, CORES, MINIONS } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
 export function redimensionarCanvas() {
@@ -37,11 +37,17 @@ function corDoBloco(bloco) {
   if (/[a-o]/.test(bloco)) return '#00b400';
   if (/[p-z]/.test(bloco)) return '#d0a0ff';
   if (/[1-6]/.test(bloco)) return '#ff9933';
-  if (bloco === '7') return '#ff6666';
-  if (bloco === '8') return '#ff4488';
-  if (bloco === '9') return '#cc3366';
-  if (bloco === '0') return '#990033';
+  if (/[7-9]/.test(bloco) || bloco === '0') return '#ff6666';  // minions e chefe especiais
   return null;
+}
+
+function corDoInimigo(tipo, simbolo) {
+  if (tipo === 'chefe') return '#c00080';
+  if (simbolo === '7') return '#ff6666';
+  if (simbolo === '8') return '#ff4488';
+  if (simbolo === '9') return '#cc3366';
+  if (simbolo === '0') return '#990033';
+  return '#ff6666';
 }
 
 export function desenhar() {
@@ -74,10 +80,13 @@ export function desenhar() {
   const linIni = Math.max(0, Math.floor(camY / ts) - 1);
   const linFim = Math.min(estado.mapa.length, Math.ceil((camY + H) / ts) + 1);
 
+  // Desenha tiles (pulando os que contêm símbolo de minion/chefe — eles serão desenhados como entidades)
   for (let lin = linIni; lin < linFim; lin++) {
     for (let col = colIni; col < colFim; col++) {
       if (col >= estado.mapa[lin].length) continue;
       const bloco = estado.mapa[lin][col];
+      // Pula minions e chefe (são desenhados separadamente)
+      if (MINIONS.includes(bloco) || bloco === '&') continue;
       const cor = corDoBloco(bloco);
       if (!cor) continue;
       const px = col * ts - camX;
@@ -87,6 +96,15 @@ export function desenhar() {
     }
   }
 
+  // Desenha inimigos em movimento suave
+  for (const ini of estado.inimigos) {
+    const px = ini.x * s - camX;
+    const py = ini.y * s - camY;
+    ctx.fillStyle = corDoInimigo(ini.tipo, ini.simbolo);
+    ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+  }
+
+  // Personagem
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
