@@ -11,10 +11,6 @@ import {
   resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
 
-// ------------------------------------------------------------
-// Overlay genérico (pergunta / mini-quiz / desafio)
-// batalha (opcional): { nome, hp, hpMax, chances, chancesMax }
-// ------------------------------------------------------------
 function montarOverlay(pergunta, ehMini, batalha) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -24,7 +20,6 @@ function montarOverlay(pergunta, ehMini, batalha) {
     const card = document.createElement('div');
     card.className = 'quiz-card' + (ehMini ? ' mini' : '');
 
-    // Header de batalha (só em desafio)
     if (batalha) {
       const header = document.createElement('div');
       header.style.cssText =
@@ -96,9 +91,6 @@ function montarOverlay(pergunta, ehMini, batalha) {
   });
 }
 
-// ------------------------------------------------------------
-// Pergunta fixa (letra a-o) — mostra todas as perguntas do arquivo
-// ------------------------------------------------------------
 export async function abrirPergunta(letra) {
   const lista = await carregarPerguntasLetra(letra);
   if (!lista || lista.length === 0) return;
@@ -146,9 +138,6 @@ export async function abrirPergunta(letra) {
   }
 }
 
-// ------------------------------------------------------------
-// Mini-quiz (fora de combate) — afeta Vida ao errar
-// ------------------------------------------------------------
 export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
@@ -172,9 +161,6 @@ export async function dispararMiniQuiz() {
   }
 }
 
-// ------------------------------------------------------------
-// DESAFIO (batalha contra minion/chefe)
-// ------------------------------------------------------------
 export async function dispararDesafio(inimigo) {
   if (estado.desafioAberto) return;
   estado.desafioAberto = true;
@@ -216,11 +202,9 @@ export async function dispararDesafio(inimigo) {
   estado.desafioAberto = false;
 
   if (hpInimigo <= 0) {
-    // Vitória
     estado.pontuacao += inimigo.pontos;
     removerInimigo(inimigo);
   } else {
-    // Derrota
     estado.pontuacao -= inimigo.pontos;
     estado.vida = Math.max(0, estado.vida - 1);
     resetarInimigoOrigem(inimigo);
@@ -228,9 +212,6 @@ export async function dispararDesafio(inimigo) {
   }
 }
 
-// ------------------------------------------------------------
-// Overlay simples de fala
-// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
