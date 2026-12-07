@@ -15,7 +15,6 @@ export function larguraMapa() {
   return max;
 }
 
-// Verifica se uma célula tem um ser (NPC, minion, chefe)
 export function temSer(lin, col) {
   if (lin < 0 || lin >= estado.mapa.length) return false;
   if (col < 0 || col >= estado.mapa[lin].length) return false;
@@ -23,7 +22,6 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
-// Colisão: paredes + barreiras + seres
 export function colideComParede(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -105,11 +103,7 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// ------------------------------------------------------------
-// Aplica um mapa e extrai os inimigos para estado.inimigos[]
-// ------------------------------------------------------------
 export function aplicarMapa(mapaObj) {
-  // Salva estado atual de volta no cache
   if (estado.blocoAtual) {
     estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
   }
@@ -124,7 +118,6 @@ export function aplicarMapa(mapaObj) {
   }
   estado.carregado = true;
 
-  // Extrai inimigos do mapa
   estado.inimigos = [];
   estado.perseguindo = null;
 
@@ -144,7 +137,7 @@ export function aplicarMapa(mapaObj) {
       } else if (s === SIMB.CHEFE) {
         tipo = 'chefe';
         hpMax = hpChefe;
-        raio = 999;   // chefe: raio = mapa inteiro para fala (mas simplificamos para 5)
+        raio = 999;
         pontos = ptsChefe;
       } else {
         continue;
@@ -161,22 +154,17 @@ export function aplicarMapa(mapaObj) {
         hpMax,
         raio,
         pontos,
-        estado: 'parado',      // 'parado' | 'perseguindo'
+        estado: 'parado',
         falaDisparada: false,
       });
     }
   }
 }
 
-// ------------------------------------------------------------
-// Atualiza posição do minion no grid (move o símbolo no mapa)
-// ------------------------------------------------------------
 export function moverInimigoNoMapa(inimigo, novaLin, novaCol) {
-  // Remove do local antigo
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
     estado.mapa[inimigo.lin][inimigo.col] = '.';
   }
-  // Coloca no novo
   if (estado.mapa[novaLin]?.[novaCol] !== undefined) {
     estado.mapa[novaLin][novaCol] = inimigo.simbolo;
   }
@@ -184,9 +172,6 @@ export function moverInimigoNoMapa(inimigo, novaLin, novaCol) {
   inimigo.col = novaCol;
 }
 
-// ------------------------------------------------------------
-// Reseta inimigo à origem
-// ------------------------------------------------------------
 export function resetarInimigoOrigem(inimigo) {
   moverInimigoNoMapa(inimigo, inimigo.origemLin, inimigo.origemCol);
   inimigo.estado = 'parado';
@@ -194,9 +179,6 @@ export function resetarInimigoOrigem(inimigo) {
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
-// ------------------------------------------------------------
-// Remove inimigo do mapa (após derrota)
-// ------------------------------------------------------------
 export function removerInimigo(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
     estado.mapa[inimigo.lin][inimigo.col] = '.';
@@ -206,9 +188,37 @@ export function removerInimigo(inimigo) {
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
-// ------------------------------------------------------------
-// Barreiras
-// ------------------------------------------------------------
+export function moverJogadorForaRaio(inimigo) {
+  const player = tileAtual();
+  const dist = Math.abs(player.lin - inimigo.origemLin) + Math.abs(player.col - inimigo.origemCol);
+  if (dist > inimigo.raio) return;
+
+  const dl = player.lin - inimigo.origemLin;
+  const dc = player.col - inimigo.origemCol;
+  const sinal = dl !== 0 ? Math.sign(dl) : 1;
+  const sinalC = dc !== 0 ? Math.sign(dc) : 1;
+
+  for (let passo = 1; passo <= inimigo.raio + 2; passo++) {
+    const tentativas = [
+      { nl: player.lin + sinal * passo, nc: player.col },
+      { nl: player.lin, nc: player.col + sinalC * passo },
+      { nl: player.lin + sinal * passo, nc: player.col + sinalC * passo },
+    ];
+    for (const t of tentativas) {
+      if (t.nl < 0 || t.nl >= estado.mapa.length) continue;
+      if (t.nc < 0 || t.nc >= estado.mapa[t.nl].length) continue;
+      const cel = estado.mapa[t.nl][t.nc];
+      if (cel !== '.' && cel !== '+' && cel !== '$') continue;
+      if (Math.abs(t.nl - inimigo.origemLin) + Math.abs(t.nc - inimigo.origemCol) > inimigo.raio) {
+        estado.personagem.x = t.nc * TILE;
+        estado.personagem.y = t.nl * TILE;
+        estado.tileAnterior = { lin: t.nl, col: t.nc };
+        return;
+      }
+    }
+  }
+}
+
 export function atualizarBarreirasLocais() {
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   if (estado.metaLocal <= 0) return 0;
