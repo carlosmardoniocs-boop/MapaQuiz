@@ -212,6 +212,9 @@ export async function dispararDesafio(inimigo) {
   }
 }
 
+// ------------------------------------------------------------
+// Fala — agora com suporte a ENTER para fechar
+// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -228,14 +231,29 @@ export function mostrarFala(texto) {
 
     const btn = document.createElement('button');
     btn.className = 'quiz-btn';
-    btn.textContent = 'Continuar';
+    btn.textContent = 'Continuar [ENTER]';
     btn.style.textAlign = 'center';
-    btn.addEventListener('click', () => {
+
+    let fechado = false;
+    const fechar = () => {
+      if (fechado) return;
+      fechado = true;
       overlay.style.display = 'none';
       estado.perguntaAberta = false;
       estado.cooldownPergunta = performance.now() + 400;
+      window.removeEventListener('keydown', onKey);
       resolve();
-    });
+    };
+
+    const onKey = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fechar();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+
+    btn.addEventListener('click', fechar);
     card.appendChild(btn);
     overlay.appendChild(card);
     overlay.style.display = 'flex';
