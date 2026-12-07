@@ -14,7 +14,7 @@ import {
 import {
   aplicarMapa, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais,
-  moverInimigoNoMapa, resetarInimigoOrigem
+  moverInimigoNoMapa, resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
@@ -26,9 +26,6 @@ import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
 
-// ------------------------------------------------------------
-// Coleta de fragmentos
-// ------------------------------------------------------------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
@@ -44,9 +41,6 @@ function coletarGlobal(lin, col) {
   atualizarBarreirasGlobais();
 }
 
-// ------------------------------------------------------------
-// Movimento dos inimigos perseguindo
-// ------------------------------------------------------------
 function moverInimigosPerseguindo() {
   const player = tileAtual();
 
@@ -82,9 +76,6 @@ function moverInimigosPerseguindo() {
   }
 }
 
-// ------------------------------------------------------------
-// Verifica falas e desafios dos inimigos
-// ------------------------------------------------------------
 async function verificarInimigos() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
 
@@ -136,20 +127,15 @@ async function verificarInimigos() {
 
       const distOrigem = Math.abs(ini.origemLin - player.lin) + Math.abs(ini.origemCol - player.col);
       if (distOrigem <= ini.raio) {
-        const { moverJogadorForaRaio } = await import('./mapa.js');
         moverJogadorForaRaio(ini);
       }
     }
   }
 }
 
-// ------------------------------------------------------------
-// Atualização principal
-// ------------------------------------------------------------
 function atualizar() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
 
-  // Movimento
   let dx = 0, dy = 0;
   if (estado.teclas.left)  dx -= VELOCIDADE;
   if (estado.teclas.right) dx += VELOCIDADE;
@@ -170,7 +156,6 @@ function atualizar() {
     }
   }
 
-  // Mini-quiz
   if (moveu) {
     estado.passos++;
     if (estado.passos >= PASSOS_POR_MINQUIZ) {
@@ -229,21 +214,16 @@ function atualizar() {
     }
   }
 
-  // Move inimigos (a cada 2 tiles do jogador)
   if (estado.tileMoves >= 2) {
     estado.tileMoves = 0;
     moverInimigosPerseguindo();
   }
 
-  // Verifica inimigos
   verificarInimigos().catch(console.error);
 
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
-// ------------------------------------------------------------
-// ENTER (interagir com NPC)
-// ------------------------------------------------------------
 async function interagirComEnter() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
   const { lin, col } = tileAtual();
@@ -260,9 +240,6 @@ async function interagirComEnter() {
   }
 }
 
-// ------------------------------------------------------------
-// Loop
-// ------------------------------------------------------------
 let ultimoTempo = 0;
 function loop(tempo) {
   if (tempo - ultimoTempo >= 16) {
@@ -273,9 +250,6 @@ function loop(tempo) {
   requestAnimationFrame(loop);
 }
 
-// ------------------------------------------------------------
-// Iniciar jogo
-// ------------------------------------------------------------
 export async function iniciarJogoComSessao(pasta) {
   sessao.jogo = pasta;
   reiniciarVida();
