@@ -30,14 +30,17 @@ export function redimensionarCanvas() {
 
 function corDoBloco(bloco) {
   if (CORES[bloco]) return CORES[bloco];
-  if (bloco === '&') return '#c00080';
   if (bloco === '!') return '#00d0a0';
+  if (bloco === '&') return '#c00080';
   if (/[A-O]/.test(bloco)) return '#ff3333';
   if (/[P-Z]/.test(bloco)) return '#aa3333';
   if (/[a-o]/.test(bloco)) return '#00b400';
   if (/[p-z]/.test(bloco)) return '#d0a0ff';
-  if (/[1-6]/.test(bloco)) return '#ff9933';
-  if (/[7-9]/.test(bloco) || bloco === '0') return '#666666';
+  if (/[1-6]/.test(bloco)) return '#ff9933';   // NPC
+  if (bloco === '7') return '#ff6666';          // minion 7
+  if (bloco === '8') return '#ff4488';          // minion 8
+  if (bloco === '9') return '#cc3366';          // minion 9
+  if (bloco === '0') return '#990033';          // minion 0
   return null;
 }
 
@@ -91,7 +94,7 @@ export function desenhar() {
 
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   document.getElementById('hud').textContent =
-    `${estado.nomeMapa} | Pts: ${estado.pontuacao.toFixed(1)} | + ${local}/${estado.metaLocal} | $ ${estado.pontosGlobais}/${estado.metaGlobal}`;
+    `${estado.nomeMapa} | ❤️ ${estado.vida}/${estado.vidaMax} | Pts: ${estado.pontuacao.toFixed(1)} | + ${local}/${estado.metaLocal} | $ ${estado.pontosGlobais}/${estado.metaGlobal}`;
 }
 
 export function esconderLoading() {
