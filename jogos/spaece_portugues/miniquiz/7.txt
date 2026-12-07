@@ -1,0 +1,66 @@
+ITEM:
+Qual dessas palavras é um substantivo abstrato?
+
+a - carro
+b - vida
+
+RESPOSTA:
+b
+
+===
+
+a - amor
+b - cadeira
+
+RESPOSTA:
+a
+
+===
+
+a - beleza
+b - deus
+
+RESPOSTA:
+a
+
+===
+
+a - carinho
+b - meia
+
+RESPOSTA:
+a
+
+===
+
+a - terra
+b - sono
+
+RESPOSTA:
+b
+
+===
+
+a - computador
+b - atenção
+
+RESPOSTA:
+b
+
+===
+
+a - amigo
+b - vitória
+
+RESPOSTA:
+b
+
+===
+
+a - cansaço
+b - sereia
+
+RESPOSTA:
+a
+
+===
