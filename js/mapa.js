@@ -39,6 +39,25 @@ export function colideComParede(px, py) {
   return false;
 }
 
+// Colisão do INIMIGO (só paredes/barreiras — não considera outros seres)
+export function colideInimigo(px, py) {
+  const cantos = [
+    [px, py], [px + TILE - 1, py],
+    [px, py + TILE - 1], [px + TILE - 1, py + TILE - 1],
+  ];
+  for (const [cx, cy] of cantos) {
+    const col = Math.floor(cx / TILE);
+    const lin = Math.floor(cy / TILE);
+    if (lin < 0 || lin >= estado.mapa.length) return true;
+    if (col < 0 || col >= estado.mapa[lin].length) return true;
+    const b = estado.mapa[lin][col];
+    if (b === '#' || b === '*' || b === '§' || b === ':') return true;
+    // Não colide com outros seres (para poder chegar adjacente ao jogador)
+    if (NPCS.includes(b)) return true; // NPC é obstáculo
+  }
+  return false;
+}
+
 export function tileAtual() {
   return {
     col: Math.floor((estado.personagem.x + TILE / 2) / TILE),
@@ -146,34 +165,66 @@ export function aplicarMapa(mapaObj) {
       estado.inimigos.push({
         tipo,
         simbolo: s,
-        origemLin: lin,
-        origemCol: col,
+        // Posição em pixels (para movimento suave)
+        x: col * TILE,
+        y: lin * TILE,
+        // Posição em tile (para colisão no grid)
         lin,
         col,
+        origemLin: lin,
+        origemCol: col,
+        origemX: col * TILE,
+        origemY: lin * TILE,
         hp: hpMax,
         hpMax,
         raio,
         pontos,
-        estado: 'parado',
+        estado: 'parado',      // 'parado' | 'perseguindo'
         falaDisparada: false,
       });
     }
   }
 }
 
-export function moverInimigoNoMapa(inimigo, novaLin, novaCol) {
-  if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
-    estado.mapa[inimigo.lin][inimigo.col] = '.';
+// Move um inimigo em pixels, com colisão (paredes/barreiras)
+export function moverInimigoPixel(ini, dx, dy) {
+  if (dx !== 0) {
+    const nx = ini.x + dx;
+    if (!colideInimigo(nx, ini.y)) ini.x = nx;
+  }
+  if (dy !== 0) {
+    const ny = ini.y + dy;
+    if (!colideInimigo(ini.x, ny)) ini.y = ny;
+  }
+  sincronizarGrid(ini);
+}
+
+function sincronizarGrid(ini) {
+  const novaLin = Math.floor((ini.y + TILE / 2) / TILE);
+  const novaCol = Math.floor((ini.x + TILE / 2) / TILE);
+  if (novaLin === ini.lin && novaCol === ini.col) return;
+
+  if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
+    estado.mapa[ini.lin][ini.col] = '.';
   }
   if (estado.mapa[novaLin]?.[novaCol] !== undefined) {
-    estado.mapa[novaLin][novaCol] = inimigo.simbolo;
+    estado.mapa[novaLin][novaCol] = ini.simbolo;
   }
-  inimigo.lin = novaLin;
-  inimigo.col = novaCol;
+  ini.lin = novaLin;
+  ini.col = novaCol;
 }
 
 export function resetarInimigoOrigem(inimigo) {
-  moverInimigoNoMapa(inimigo, inimigo.origemLin, inimigo.origemCol);
+  // Limpa grid antigo
+  if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
+    estado.mapa[inimigo.lin][inimigo.col] = '.';
+  }
+  // Volta à origem em pixels e grid
+  inimigo.x = inimigo.origemX;
+  inimigo.y = inimigo.origemY;
+  inimigo.lin = inimigo.origemLin;
+  inimigo.col = inimigo.origemCol;
+  estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
   inimigo.estado = 'parado';
   inimigo.falaDisparada = false;
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
