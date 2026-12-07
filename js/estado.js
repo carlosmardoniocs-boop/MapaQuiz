@@ -4,10 +4,10 @@
 
 export const TILE = 40;
 export const VELOCIDADE = 4;
+export const VELOCIDADE_INIMIGO = 2;   // metade do jogador
 export const PASSOS_POR_MINQUIZ = 10;
 export const CHANCE_MINQUIZ = 0.005;
 
-// Configuração de desafio
 export const HP_INIMIGO = { '7': 3, '8': 4, '9': 5, '0': 6 };
 export const RAIO_ATENCAO = { '7': 1, '8': 2, '9': 3, '0': 4 };
 export const PONTOS_MINION = { '7': 1, '8': 2, '9': 3, '0': 4 };
@@ -41,7 +41,6 @@ export const CORES = {
   '$': '#ff8c00', '@': '#ffffff', '!': '#00d0a0', '&': '#c00080',
 };
 
-// Sessão atual
 export const sessao = {
   turma: null,
   aluno: null,
@@ -49,7 +48,6 @@ export const sessao = {
   jogo: null,
 };
 
-// Dados do jogo (vem do dados.txt)
 export const dadosJogo = {
   nome: '',
   questoes: 0,
@@ -57,7 +55,6 @@ export const dadosJogo = {
   falas: '',
 };
 
-// Estado do jogo
 export const estado = {
   mapa: [],
   nomeMapa: 'mapa_principal',
@@ -65,17 +62,14 @@ export const estado = {
   personagem: { x: 100, y: 100 },
   pontuacao: 0,
 
-  // Vida do jogador (global, −1 por derrota)
   vida: VIDA_INICIAL,
   vidaMax: VIDA_INICIAL,
 
-  // Chances no desafio atual (resetam a cada desafio)
   chancesDesafio: CHANCES_INICIAIS,
   desafioAberto: false,
 
-  // Inimigos no mapa atual
   inimigos: [],
-  perseguindo: null,        // referência ao inimigo que está perseguindo
+  perseguindo: null,
 
   pontosLocais: {},
   metaLocal: 0,
@@ -104,7 +98,6 @@ export const estado = {
   cachePerguntas: {},
 };
 
-// Reinicia vida (chamado ao iniciar um novo jogo pelo menu)
 export function reiniciarVida() {
   estado.vida = VIDA_INICIAL;
   estado.vidaMax = VIDA_INICIAL;
