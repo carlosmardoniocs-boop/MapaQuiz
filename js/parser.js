@@ -8,9 +8,6 @@ export function caminhoJogo() {
   return `jogos/${sessao.jogo || ''}`;
 }
 
-// ------------------------------------------------------------
-// Lê um arquivo de índice (lista, um por linha)
-// ------------------------------------------------------------
 export async function lerIndice(url) {
   try {
     const r = await fetch(url);
@@ -24,9 +21,6 @@ export async function lerIndice(url) {
   }
 }
 
-// ------------------------------------------------------------
-// Parser genérico de metadados
-// ------------------------------------------------------------
 export function parseMetadados(texto) {
   const linhas = texto.split('\n').map(l => l.trimEnd());
   const dados = {};
@@ -55,9 +49,6 @@ export function parseMetadados(texto) {
   return dados;
 }
 
-// ------------------------------------------------------------
-// Carrega o dados.txt de um jogo
-// ------------------------------------------------------------
 export async function carregarDadosJogo(pasta) {
   const url = `jogos/${pasta}/dados.txt`;
   try {
@@ -77,9 +68,6 @@ export async function carregarDadosJogo(pasta) {
   }
 }
 
-// ------------------------------------------------------------
-// MAPA
-// ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
 
@@ -159,9 +147,6 @@ export async function carregarMapaArquivo(nome) {
   return resultado;
 }
 
-// ------------------------------------------------------------
-// Conta fragmentos $ em todos os mapas listados no index
-// ------------------------------------------------------------
 export async function contarFragmentosGlobais() {
   const nomesMapas = await lerIndice(`${caminhoJogo()}/mapas/index.txt`);
   let total = 0;
@@ -184,14 +169,10 @@ export async function contarFragmentosGlobais() {
   return total;
 }
 
-// ------------------------------------------------------------
-// PERGUNTA — com herança de TEXTO: e ITEM:
-// ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
   const perguntas = [];
 
-  // Herança entre blocos
   let textoBaseAnterior = '';
   let itemAnterior = '';
 
@@ -218,7 +199,6 @@ export function parsePergunta(texto) {
     };
 
     for (const linha of linhas) {
-      // Alternativa: prefixo - texto (a-, A-, 1-, etc.)
       const mAlt = linha.match(/^([a-zA-Z0-9])\s*[-–—]\s*(.+)$/);
       if (mAlt && chaveAtual !== 'TEXTO') {
         flush();
@@ -227,7 +207,6 @@ export function parsePergunta(texto) {
         continue;
       }
 
-      // Metadado: PALAVRA:
       const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/i);
       if (mMeta) {
         flush();
@@ -241,18 +220,14 @@ export function parsePergunta(texto) {
     }
     flush();
 
-    // Herança: se bloco não tem ITEM:, usa do anterior
     const itemFinal = item || itemAnterior;
-    // Herança: se bloco não tem TEXTO:, usa do anterior
     const textoFinal = textoBase || textoBaseAnterior;
 
     if (!itemFinal || alternativas.length < 2) continue;
 
-    // Atualiza "anterior" para o próximo bloco
     if (item) itemAnterior = item;
     if (textoBase) textoBaseAnterior = textoBase;
 
-    // Resolver RESPOSTA (prefixo ou índice)
     let indiceCorreto = -1;
     const respostaLower = respostaRaw.toLowerCase();
     for (let i = 0; i < alternativas.length; i++) {
@@ -292,18 +267,17 @@ export async function carregarPerguntasLetra(letra) {
   }
 }
 
-// ------------------------------------------------------------
-// MINI-QUIZ e DESAFIOS (mesmo parser)
-// ------------------------------------------------------------
 let listaMiniQuizCache = null;
 
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
 
   const nomesArquivos = await lerIndice(`${caminhoJogo()}/miniquiz/index.txt`);
-  const ids = nomesArquivos.map(nomeArq => ({
-    id: nomeArq.replace(/\.txt$/i, ''),
-  }));
+
+  const DESAFIOS_IDS = ['7', '8', '9', '0', 'chefe'];
+  const ids = nomesArquivos
+    .map(nomeArq => ({ id: nomeArq.replace(/\.txt$/i, '') }))
+    .filter(it => !DESAFIOS_IDS.includes(it.id));
 
   listaMiniQuizCache = ids;
   return ids;
