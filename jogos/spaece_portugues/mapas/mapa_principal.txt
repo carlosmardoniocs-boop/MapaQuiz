@@ -19,10 +19,10 @@ INTRO:
 Colete os fragmentos ($) para abrir a câmara secreta.
 
 1:
-Professor: Colete o fragmento ($) e responda 'a' para abrir a câmara.
+Colete o fragmento ($) e responda 'a' para abrir a câmara.
 
 7:
-Goblin: A vingança nunca é plena!
+A vingança nunca é plena!
 
 A:
 Saída para a Caverna dos Ecos
