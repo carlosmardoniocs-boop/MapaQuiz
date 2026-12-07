@@ -1,9 +1,9 @@
 // ============================================================
-// main.js — entrada + loop + perseguição + desafios
+// main.js — entrada + loop + perseguição suave + desafios
 // ============================================================
 
 import {
-  estado, sessao, dadosJogo, TILE, VELOCIDADE,
+  estado, sessao, dadosJogo, TILE, VELOCIDADE, VELOCIDADE_INIMIGO,
   PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS,
   RAIO_FALA_CHEFE, reiniciarVida
@@ -14,7 +14,7 @@ import {
 import {
   aplicarMapa, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais,
-  moverInimigoNoMapa, resetarInimigoOrigem, moverJogadorForaRaio
+  moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
@@ -41,46 +41,41 @@ function coletarGlobal(lin, col) {
   atualizarBarreirasGlobais();
 }
 
+// ------------------------------------------------------------
+// Movimento suave dos inimigos perseguindo
+// ------------------------------------------------------------
 function moverInimigosPerseguindo() {
-  const player = tileAtual();
+  const playerCX = estado.personagem.x + TILE / 2;
+  const playerCY = estado.personagem.y + TILE / 2;
 
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
 
-    const dl = player.lin - ini.lin;
-    const dc = player.col - ini.col;
+    const iniCX = ini.x + TILE / 2;
+    const iniCY = ini.y + TILE / 2;
+    const diffX = playerCX - iniCX;
+    const diffY = playerCY - iniCY;
 
-    const tentativas = [];
-    if (Math.abs(dl) > Math.abs(dc)) {
-      if (dl !== 0) tentativas.push({ dl: Math.sign(dl), dc: 0 });
-      if (dc !== 0) tentativas.push({ dl: 0, dc: Math.sign(dc) });
+    let dx = 0, dy = 0;
+    if (Math.abs(diffX) > Math.abs(diffY)) {
+      dx = Math.sign(diffX) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffX));
     } else {
-      if (dc !== 0) tentativas.push({ dl: 0, dc: Math.sign(dc) });
-      if (dl !== 0) tentativas.push({ dl: Math.sign(dl), dc: 0 });
+      dy = Math.sign(diffY) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffY));
     }
 
-    for (const t of tentativas) {
-      const nl = ini.lin + t.dl;
-      const nc = ini.col + t.dc;
-
-      if (nl < 0 || nl >= estado.mapa.length) continue;
-      if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-      if (nl === player.lin && nc === player.col) continue;
-
-      const cel = estado.mapa[nl][nc];
-      if (cel !== '.' && cel !== '+' && cel !== '$') continue;
-
-      moverInimigoNoMapa(ini, nl, nc);
-      break;
-    }
+    moverInimigoPixel(ini, dx, dy);
   }
 }
 
+// ------------------------------------------------------------
+// Verifica falas, perseguição e desafios
+// ------------------------------------------------------------
 async function verificarInimigos() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
 
   const player = tileAtual();
 
+  // 1. Fala do chefe (dist ≤ 5)
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
@@ -91,20 +86,26 @@ async function verificarInimigos() {
     }
   }
 
+  // 2. Início de perseguição (entrada no raio) + fala ADJACENTE
   for (const ini of estado.inimigos) {
-    if (ini.tipo === 'chefe' || ini.falaDisparada) continue;
+    if (ini.tipo === 'chefe') continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
-    if (dist <= ini.raio) {
-      ini.falaDisparada = true;
+
+    // Inicia perseguição se entrou no raio
+    if (dist <= ini.raio && ini.estado === 'parado') {
       ini.estado = 'perseguindo';
       estado.perseguindo = ini;
-      if (estado.metadados[ini.simbolo]) {
-        await mostrarFala(estado.metadados[ini.simbolo]);
-        return;
-      }
+    }
+
+    // Fala dispara quando ADJACENTE
+    if (dist === 1 && !ini.falaDisparada && estado.metadados[ini.simbolo]) {
+      ini.falaDisparada = true;
+      await mostrarFala(estado.metadados[ini.simbolo]);
+      return;
     }
   }
 
+  // 3. Desafio (adjacente, sem fala pendente)
   for (const ini of estado.inimigos) {
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
     if (dist === 1) {
@@ -113,12 +114,11 @@ async function verificarInimigos() {
     }
   }
 
+  // 4. Fuga: se perseguindo e dist > raio, volta à origem
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const dist = Math.abs(ini.lin - player.lin) + Math.abs(ini.col - player.col);
     if (dist > ini.raio) {
-      ini.estado = 'parado';
-      if (estado.perseguindo === ini) estado.perseguindo = null;
       resetarInimigoOrigem(ini);
 
       const distOrigem = Math.abs(ini.origemLin - player.lin) + Math.abs(ini.origemCol - player.col);
@@ -163,14 +163,15 @@ function atualizar() {
     }
   }
 
+  // Inimigos se movem todo frame (suave), não mais a cada 2 tiles
+  moverInimigosPerseguindo();
+
   const tile = tileAtual();
   const mudouTile = !estado.tileAnterior
     || estado.tileAnterior.lin !== tile.lin
     || estado.tileAnterior.col !== tile.col;
 
   if (mudouTile) {
-    estado.tileMoves = (estado.tileMoves || 0) + 1;
-
     if (estado.portalAtivo
         && (estado.portalAtivo.lin !== tile.lin || estado.portalAtivo.col !== tile.col)) {
       estado.portalAtivo = null;
@@ -179,37 +180,26 @@ function atualizar() {
     const letra = estado.mapa[tile.lin][tile.col];
     const agora = performance.now();
 
-    // 1. Fragmento local
     if (letra === SIMB.FRAGMENTO_LOCAL) {
       coletarLocal(tile.lin, tile.col);
-    }
-    // 2. Fragmento global
-    else if (letra === SIMB.FRAGMENTO_GLOBAL) {
+    } else if (letra === SIMB.FRAGMENTO_GLOBAL) {
       coletarGlobal(tile.lin, tile.col);
-    }
-    // 3. Saída
-    else if (letra === SIMB.SAIDA) {
+    } else if (letra === SIMB.SAIDA) {
       finalizarJogo();
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
-    }
-    // 4. Portal externo (só se a letra É portal)
-    else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
+    } else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
       if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
       else entrarPortalExterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
-    }
-    // 5. Portal interno (só se a letra É portal)
-    else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
+    } else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
       const idBlocoAtual = estado.blocoAtual?.id || '';
       if (idBlocoAtual === letra) sairPortal();
       else entrarPortalInterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
-    }
-    // 6. Pergunta fixa (independente dos portais — bug corrigido)
-    else if (/[a-o]/.test(letra)
+    } else if (/[a-o]/.test(letra)
         && !estado.respondidas.has(letra)
         && agora >= estado.cooldownPergunta) {
       abrirPergunta(letra);
@@ -218,31 +208,15 @@ function atualizar() {
     }
   }
 
-  if (estado.tileMoves >= 2) {
-    estado.tileMoves = 0;
-    moverInimigosPerseguindo();
-  }
-
   verificarInimigos().catch(console.error);
 
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
-// ------------------------------------------------------------
-// ENTER (interagir com NPC)
-// ------------------------------------------------------------
 async function interagirComEnter() {
-  console.log('[ENTER] chamado. perguntaAberta =', estado.perguntaAberta,
-              '| desafioAberto =', estado.desafioAberto);
-
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) {
-    console.log('[ENTER] bloqueado (jogo ocupado)');
-    return;
-  }
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
 
   const { lin, col } = tileAtual();
-  console.log(`[ENTER] jogador em (${lin}, ${col})`);
-
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = lin + dl, nc = col + dc;
@@ -251,16 +225,9 @@ async function interagirComEnter() {
     const s = estado.mapa[nl][nc];
     if (NPCS.includes(s)) {
       const fala = estado.metadados[s];
-      console.log(`[ENTER] NPC '${s}' adjacente. Fala:`, fala);
-      if (fala) {
-        await mostrarFala(fala);
-        return;
-      } else {
-        console.warn(`[ENTER] NPC '${s}' sem fala em metadados`);
-      }
+      if (fala) { await mostrarFala(fala); return; }
     }
   }
-  console.log('[ENTER] nenhum NPC adjacente');
 }
 
 let ultimoTempo = 0;
@@ -314,7 +281,6 @@ export async function iniciarJogoComSessao(pasta) {
       estado.personagem.y = spawn.lin * TILE;
     }
     estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
-    estado.tileMoves = 0;
 
     atualizarBarreirasGlobais();
     esconderLoading();
