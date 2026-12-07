@@ -185,11 +185,15 @@ export async function contarFragmentosGlobais() {
 }
 
 // ------------------------------------------------------------
-// PERGUNTA
+// PERGUNTA — com herança de TEXTO: e ITEM:
 // ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
   const perguntas = [];
+
+  // Herança entre blocos
+  let textoBaseAnterior = '';
+  let itemAnterior = '';
 
   for (const bloco of blocos) {
     const linhas = bloco.split('\n').map(l => l.trimEnd());
@@ -214,6 +218,7 @@ export function parsePergunta(texto) {
     };
 
     for (const linha of linhas) {
+      // Alternativa: prefixo - texto (a-, A-, 1-, etc.)
       const mAlt = linha.match(/^([a-zA-Z0-9])\s*[-–—]\s*(.+)$/);
       if (mAlt && chaveAtual !== 'TEXTO') {
         flush();
@@ -222,6 +227,7 @@ export function parsePergunta(texto) {
         continue;
       }
 
+      // Metadado: PALAVRA:
       const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/i);
       if (mMeta) {
         flush();
@@ -235,8 +241,18 @@ export function parsePergunta(texto) {
     }
     flush();
 
-    if (!item || alternativas.length < 2) continue;
+    // Herança: se bloco não tem ITEM:, usa do anterior
+    const itemFinal = item || itemAnterior;
+    // Herança: se bloco não tem TEXTO:, usa do anterior
+    const textoFinal = textoBase || textoBaseAnterior;
 
+    if (!itemFinal || alternativas.length < 2) continue;
+
+    // Atualiza "anterior" para o próximo bloco
+    if (item) itemAnterior = item;
+    if (textoBase) textoBaseAnterior = textoBase;
+
+    // Resolver RESPOSTA (prefixo ou índice)
     let indiceCorreto = -1;
     const respostaLower = respostaRaw.toLowerCase();
     for (let i = 0; i < alternativas.length; i++) {
@@ -247,7 +263,8 @@ export function parsePergunta(texto) {
     if (indiceCorreto === -1) continue;
 
     perguntas.push({
-      textoBase, item,
+      textoBase: textoFinal,
+      item: itemFinal,
       alternativas: alternativas.map(a => a.texto),
       prefixos: alternativas.map(a => a.prefixo),
       correta: indiceCorreto,
@@ -276,7 +293,7 @@ export async function carregarPerguntasLetra(letra) {
 }
 
 // ------------------------------------------------------------
-// MINI-QUIZ (única área — lê de miniquiz/index.txt)
+// MINI-QUIZ e DESAFIOS (mesmo parser)
 // ------------------------------------------------------------
 let listaMiniQuizCache = null;
 
