@@ -39,7 +39,13 @@ export function colideComParede(px, py) {
   return false;
 }
 
-export function colideInimigo(px, py) {
+// ------------------------------------------------------------
+// Colisão de entidade (NPC, minion, chefe) em pixel:
+// — bloqueia paredes/barreiras
+// — bloqueia OUTROS NPCs (mas NÃO o próprio tile da entidade)
+// Bug anterior: o próprio tile tinha o símbolo do NPC e travava o movimento
+// ------------------------------------------------------------
+function colideInimigoExcluindo(ini, px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
     [px, py + TILE - 1], [px + TILE - 1, py + TILE - 1],
@@ -47,11 +53,13 @@ export function colideInimigo(px, py) {
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
+    // Ignora o próprio tile da entidade
+    if (lin === ini.lin && col === ini.col) continue;
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':') return true;
-    if (NPCS.includes(b)) return true;
+    if (NPCS.includes(b)) return true;   // outros NPCs são obstáculos
   }
   return false;
 }
@@ -130,8 +138,7 @@ export function escolherSpawnAdjacente(simbolo) {
 }
 
 // ------------------------------------------------------------
-// BFS: caminho mais curto respeitando paredes e jogador
-// Retorna lista [{lin, col}, ...] do primeiro passo até o destino
+// BFS: caminho mais curto (lista de waypoints)
 // ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
@@ -179,9 +186,6 @@ export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJoga
   return null;
 }
 
-// ------------------------------------------------------------
-// BFS: acha o ',' mais próximo
-// ------------------------------------------------------------
 export function acharPatrulhaMaisProxima(iniLin, iniCol) {
   if (estado.pontosPatrulha.length === 0) return null;
 
@@ -215,9 +219,6 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
   return null;
 }
 
-// ------------------------------------------------------------
-// Aplica mapa e extrai entidades + pontos de patrulha
-// ------------------------------------------------------------
 export function aplicarMapa(mapaObj) {
   if (estado.blocoAtual) {
     estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
@@ -240,7 +241,7 @@ export function aplicarMapa(mapaObj) {
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
 
-  // 1ª passada: extrai pontos de patrulha ',' e remove do grid
+  // 1ª passada: extrai pontos de patrulha ','
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       if (estado.mapa[lin][col] === SIMB.PATRULHA) {
@@ -291,16 +292,16 @@ export function aplicarMapa(mapaObj) {
         falaDisparada: false,
         cooldownDesafio: 0,
         stuckFrames: 0,
-        // Patrulha
         patrulhaDestino: null,
         caminho: null,
         waypointIdx: 0,
-        fasePatrulha: 'ida',   // 'ida' | 'volta'
+        fasePatrulha: 'ida',
+        missao: null,          // reservado para missões futuras (NPC)
       });
     }
   }
 
-  // 3ª passada: inicializa patrulha para cada NPC/minion
+  // 3ª passada: inicializa patrulha
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'chefe') continue;
 
@@ -318,14 +319,17 @@ export function aplicarMapa(mapaObj) {
   }
 }
 
+// ------------------------------------------------------------
+// Movimento suave em pixel — CORRIGIDO
+// ------------------------------------------------------------
 export function moverInimigoPixel(ini, dx, dy) {
   if (dx !== 0) {
     const nx = ini.x + dx;
-    if (!colideInimigo(nx, ini.y) && !sobrepoePlayerDemais(nx, ini.y)) ini.x = nx;
+    if (!colideInimigoExcluindo(ini, nx, ini.y) && !sobrepoePlayerDemais(nx, ini.y)) ini.x = nx;
   }
   if (dy !== 0) {
     const ny = ini.y + dy;
-    if (!colideInimigo(ini.x, ny) && !sobrepoePlayerDemais(ini.x, ny)) ini.y = ny;
+    if (!colideInimigoExcluindo(ini, ini.x, ny) && !sobrepoePlayerDemais(ini.x, ny)) ini.y = ny;
   }
   sincronizarGrid(ini);
 }
@@ -353,7 +357,6 @@ export function resetarInimigoOrigem(inimigo) {
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
-// Ao chegar na origem (fim de 'retornando'), decide o próximo estado
 export function chegouNaOrigem(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
     estado.mapa[inimigo.lin][inimigo.col] = '.';
@@ -362,13 +365,12 @@ export function chegouNaOrigem(inimigo) {
   inimigo.y = inimigo.origemY;
   inimigo.lin = inimigo.origemLin;
   inimigo.col = inimigo.origemCol;
-  estado.mapa[inimigo.lin][inimigo.col] = inimigo.simbolo;
+  estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
   inimigo.falaDisparada = false;
   inimigo.stuckFrames = 0;
   inimigo.caminho = null;
   inimigo.waypointIdx = 0;
 
-  // Retoma patrulha se tem destino
   if (inimigo.patrulhaDestino && inimigo.tipo !== 'chefe') {
     const caminho = calcularCaminho(inimigo.origemLin, inimigo.origemCol,
       inimigo.patrulhaDestino.lin, inimigo.patrulhaDestino.col);
