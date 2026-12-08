@@ -5,11 +5,12 @@
 export const TILE = 40;
 export const VELOCIDADE = 4;
 export const VELOCIDADE_INIMIGO = 2;
+export const VELOCIDADE_RETORNO = 1;
 export const PASSOS_POR_MINQUIZ = 50;
 export const CHANCE_MINQUIZ = 0.001;
 
 export const HP_INIMIGO = { '7': 3, '8': 4, '9': 5, '0': 6 };
-export const RAIO_ATENCAO = { '7': 1, '8': 2, '9': 3, '0': 4 };
+export const RAIO_ATENCAO = { '7': 3, '8': 3, '9': 3, '0': 3 };
 export const PONTOS_MINION = { '7': 1, '8': 2, '9': 3, '0': 4 };
 export const HP_CHEFE_PADRAO = 10;
 export const PONTOS_CHEFE_PADRAO = 10;
@@ -93,7 +94,7 @@ export const estado = {
   respondidasPorLetra: {},
   passos: 0,
   miniquizRespondidas: new Set(),
-  perguntasUsadas: {},   // { 'miniquiz_1': Set([0,1]), 'desafio_7': Set([2]) }
+  perguntasUsadas: {},
   metadados: {},
   cacheMapas: {},
   cachePerguntas: {},
