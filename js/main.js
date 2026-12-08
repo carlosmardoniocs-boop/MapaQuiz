@@ -26,9 +26,6 @@ import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
 
-// ------------------------------------------------------------
-// BFS: distância em tiles respeitando paredes/barreiras
-// ------------------------------------------------------------
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   if (iniLin === targetLin && iniCol === targetCol) return 0;
   const visited = new Set([`${iniLin},${iniCol}`]);
@@ -57,9 +54,6 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
-// ------------------------------------------------------------
-// Movimento dos inimigos (perseguição + retorno)
-// ------------------------------------------------------------
 function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
@@ -89,7 +83,6 @@ function moverInimigos() {
       const distTotal = Math.hypot(diffX, diffY);
 
       if (distTotal < VELOCIDADE_RETORNO * 2) {
-        // Chegou na origem
         if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
           estado.mapa[ini.lin][ini.col] = '.';
         }
@@ -106,7 +99,6 @@ function moverInimigos() {
 
       const oldX = ini.x, oldY = ini.y;
 
-      // Move no eixo dominante; se bloqueado, tenta o outro
       if (Math.abs(diffX) > Math.abs(diffY)) {
         const dx = Math.sign(diffX) * Math.min(VELOCIDADE_RETORNO, Math.abs(diffX));
         moverInimigoPixel(ini, dx, 0);
@@ -123,7 +115,6 @@ function moverInimigos() {
         }
       }
 
-      // Trava de segurança: se ficou parado por muito tempo, teleporta
       if (Math.abs(ini.x - oldX) < 0.5 && Math.abs(ini.y - oldY) < 0.5) {
         ini.stuckFrames = (ini.stuckFrames || 0) + 1;
         if (ini.stuckFrames > 300) {
@@ -146,9 +137,6 @@ function moverInimigos() {
   }
 }
 
-// ------------------------------------------------------------
-// Verificar inimigos (fala, perseguição, desafio, fuga)
-// ------------------------------------------------------------
 async function verificarInimigos() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
 
@@ -156,7 +144,7 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // 1. Fala do chefe (dist ≤ RAIO_FALA_CHEFE em tiles via BFS)
+  // 1. Fala do chefe (proximidade)
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -167,9 +155,9 @@ async function verificarInimigos() {
     }
   }
 
-  // 2. Iniciar perseguição (BFS ≤ raio) + fala quando pixel-adjacente
+  // 2. Iniciar perseguição (só minions)
   for (const ini of estado.inimigos) {
-    if (ini.tipo === 'chefe') continue;
+    if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
 
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
@@ -194,14 +182,18 @@ async function verificarInimigos() {
     }
   }
 
-  // 3. Desafio quando pixel-adjacente (e sem fala pendente)
+  // 3. Desafio quando pixel-adjacente (minion OU chefe, nunca NPC)
   for (const ini of estado.inimigos) {
-    if (ini.estado !== 'perseguindo') continue;
-    if (performance.now() < (ini.cooldownDesafio || 0)) continue;
+    if (ini.tipo === 'npc') continue;
+    if (ini.estado === 'retornando') continue;
+    if (ini.cooldownDesafio && performance.now() < ini.cooldownDesafio) continue;
+
     const iniCX = ini.x + TILE / 2;
     const iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-    if (pixelDist < TILE * 1.5) {
+
+    // 44px = corpos praticamente tocando (TILE * 1.1)
+    if (pixelDist < TILE * 1.1) {
       await dispararDesafio(ini);
       ini.cooldownDesafio = performance.now() + 1500;
       return;
@@ -223,9 +215,6 @@ async function verificarInimigos() {
   }
 }
 
-// ------------------------------------------------------------
-// Coleta
-// ------------------------------------------------------------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
@@ -241,9 +230,6 @@ function coletarGlobal(lin, col) {
   atualizarBarreirasGlobais();
 }
 
-// ------------------------------------------------------------
-// Atualização principal
-// ------------------------------------------------------------
 function atualizar() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
 
@@ -330,16 +316,17 @@ function atualizar() {
 async function interagirComEnter() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
 
-  const { lin, col } = tileAtual();
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-  for (const [dl, dc] of dirs) {
-    const nl = lin + dl, nc = col + dc;
-    if (nl < 0 || nl >= estado.mapa.length) continue;
-    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-    const s = estado.mapa[nl][nc];
-    if (NPCS.includes(s)) {
-      const fala = estado.metadados[s];
-      if (fala) { await mostrarFala(fala); return; }
+  const playerCX = estado.personagem.x + TILE / 2;
+  const playerCY = estado.personagem.y + TILE / 2;
+
+  for (const ini of estado.inimigos) {
+    if (ini.tipo !== 'npc') continue;
+    const iniCX = ini.x + TILE / 2;
+    const iniCY = ini.y + TILE / 2;
+    const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
+    if (pixelDist < TILE * 1.5 && estado.metadados[ini.simbolo]) {
+      await mostrarFala(estado.metadados[ini.simbolo]);
+      return;
     }
   }
 }
