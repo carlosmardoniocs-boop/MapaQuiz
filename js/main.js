@@ -1,9 +1,10 @@
 // ============================================================
-// main.js — entrada + loop + perseguição suave + desafios
+// main.js — entrada + loop + patrulha + perseguição + desafios
 // ============================================================
 
 import {
-  estado, sessao, dadosJogo, TILE, VELOCIDADE, VELOCIDADE_INIMIGO, VELOCIDADE_RETORNO,
+  estado, sessao, dadosJogo, TILE, VELOCIDADE, VELOCIDADE_INIMIGO,
+  VELOCIDADE_RETORNO, VELOCIDADE_PATRULHA,
   PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS,
   RAIO_FALA_CHEFE, reiniciarVida
@@ -14,7 +15,8 @@ import {
 import {
   aplicarMapa, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais,
-  moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio
+  moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio,
+  calcularCaminho, acharPatrulhaMaisProxima, chegouNaOrigem
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
@@ -54,11 +56,86 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
+// ------------------------------------------------------------
+// Segue um caminho de waypoints. Retorna true se chegou no final.
+// ------------------------------------------------------------
+function seguirCaminho(ini, velocidade) {
+  if (!ini.caminho || ini.waypointIdx >= ini.caminho.length) return true;
+
+  const alvo = ini.caminho[ini.waypointIdx];
+  const alvoX = alvo.col * TILE;
+  const alvoY = alvo.lin * TILE;
+
+  const diffX = alvoX - ini.x;
+  const diffY = alvoY - ini.y;
+  const dist = Math.hypot(diffX, diffY);
+
+  if (dist < velocidade * 1.5) {
+    ini.x = alvoX;
+    ini.y = alvoY;
+    ini.waypointIdx++;
+    return ini.waypointIdx >= ini.caminho.length;
+  }
+
+  const dx = Math.sign(diffX) * Math.min(velocidade, Math.abs(diffX));
+  const dy = Math.sign(diffY) * Math.min(velocidade, Math.abs(diffY));
+
+  moverInimigoPixel(ini, dx, dy);
+  return false;
+}
+
+// ------------------------------------------------------------
+// Inverte a fase de patrulha (ida ↔ volta) e recalcula caminho
+// ------------------------------------------------------------
+function inverterPatrulha(ini) {
+  if (ini.fasePatrulha === 'ida') {
+    // Ida terminou; agora volta à origem
+    const caminho = calcularCaminho(
+      ini.patrulhaDestino.lin, ini.patrulhaDestino.col,
+      ini.origemLin, ini.origemCol
+    );
+    if (caminho && caminho.length > 0) {
+      ini.caminho = caminho;
+      ini.waypointIdx = 0;
+      ini.fasePatrulha = 'volta';
+      ini.estado = 'patrulhando_volta';
+      return;
+    }
+    // Não conseguiu voltar — fica parado
+    ini.estado = 'parado';
+  } else {
+    // Volta terminou; agora vai de novo
+    const caminho = calcularCaminho(
+      ini.origemLin, ini.origemCol,
+      ini.patrulhaDestino.lin, ini.patrulhaDestino.col
+    );
+    if (caminho && caminho.length > 0) {
+      ini.caminho = caminho;
+      ini.waypointIdx = 0;
+      ini.fasePatrulha = 'ida';
+      ini.estado = 'patrulhando_ida';
+      return;
+    }
+    ini.estado = 'parado';
+  }
+}
+
+// ------------------------------------------------------------
+// Movimento dos inimigos
+// ------------------------------------------------------------
 function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
   for (const ini of estado.inimigos) {
+    // Patrulha
+    if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
+      const chegou = seguirCaminho(ini, VELOCIDADE_PATRULHA);
+      if (chegou) inverterPatrulha(ini);
+      continue;
+    }
+
+    // Perseguição
     if (ini.estado === 'perseguindo') {
       const iniCX = ini.x + TILE / 2;
       const iniCY = ini.y + TILE / 2;
@@ -72,8 +149,11 @@ function moverInimigos() {
         dy = Math.sign(diffY) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffY));
       }
       moverInimigoPixel(ini, dx, dy);
+      continue;
+    }
 
-    } else if (ini.estado === 'retornando') {
+    // Retorno à origem
+    if (ini.estado === 'retornando') {
       const originCX = ini.origemX + TILE / 2;
       const originCY = ini.origemY + TILE / 2;
       const iniCX = ini.x + TILE / 2;
@@ -83,17 +163,7 @@ function moverInimigos() {
       const distTotal = Math.hypot(diffX, diffY);
 
       if (distTotal < VELOCIDADE_RETORNO * 2) {
-        if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
-          estado.mapa[ini.lin][ini.col] = '.';
-        }
-        ini.x = ini.origemX;
-        ini.y = ini.origemY;
-        ini.lin = ini.origemLin;
-        ini.col = ini.origemCol;
-        estado.mapa[ini.lin][ini.col] = ini.simbolo;
-        ini.estado = 'parado';
-        ini.falaDisparada = false;
-        ini.stuckFrames = 0;
+        chegouNaOrigem(ini);
         continue;
       }
 
@@ -118,25 +188,24 @@ function moverInimigos() {
       if (Math.abs(ini.x - oldX) < 0.5 && Math.abs(ini.y - oldY) < 0.5) {
         ini.stuckFrames = (ini.stuckFrames || 0) + 1;
         if (ini.stuckFrames > 300) {
-          if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
-            estado.mapa[ini.lin][ini.col] = '.';
-          }
-          ini.x = ini.origemX;
-          ini.y = ini.origemY;
-          ini.lin = ini.origemLin;
-          ini.col = ini.origemCol;
-          estado.mapa[ini.lin][ini.col] = ini.simbolo;
-          ini.estado = 'parado';
-          ini.falaDisparada = false;
-          ini.stuckFrames = 0;
+          chegouNaOrigem(ini);
         }
       } else {
         ini.stuckFrames = 0;
       }
+      continue;
+    }
+
+    // 'olhando' (NPC perto do jogador) — não se move
+    if (ini.estado === 'olhando') {
+      continue;
     }
   }
 }
 
+// ------------------------------------------------------------
+// Verificar interações (fala, perseguição, desafio, NPC)
+// ------------------------------------------------------------
 async function verificarInimigos() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
 
@@ -144,7 +213,7 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // 1. Fala do chefe (proximidade)
+  // 1. Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -155,19 +224,53 @@ async function verificarInimigos() {
     }
   }
 
-  // 2. Iniciar perseguição (só minions)
+  // 2. NPC perto → olha; NPC longe → retoma patrulha
+  for (const ini of estado.inimigos) {
+    if (ini.tipo !== 'npc') continue;
+
+    const iniCX = ini.x + TILE / 2;
+    const iniCY = ini.y + TILE / 2;
+    const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
+    const perto = pixelDist < TILE * 1.5;
+
+    if (perto && ini.estado !== 'olhando') {
+      // Para e olha
+      if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
+        ini.estado = 'olhando';
+      }
+    } else if (!perto && ini.estado === 'olhando') {
+      // Retoma patrulha de onde parou
+      if (ini.caminho && ini.waypointIdx < ini.caminho.length) {
+        ini.estado = ini.fasePatrulha === 'ida' ? 'patrulhando_ida' : 'patrulhando_volta';
+      } else if (ini.patrulhaDestino) {
+        // Sem caminho válido — recalcula
+        const caminho = calcularCaminho(ini.origemLin, ini.origemCol,
+          ini.patrulhaDestino.lin, ini.patrulhaDestino.col);
+        if (caminho && caminho.length > 0) {
+          ini.caminho = caminho;
+          ini.waypointIdx = 0;
+          ini.fasePatrulha = 'ida';
+          ini.estado = 'patrulhando_ida';
+        }
+      }
+    }
+  }
+
+  // 3. Iniciar perseguição de minion
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
 
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
 
-    if (ini.estado === 'parado' && bfs <= ini.raio) {
+    if ((ini.estado === 'parado' ||
+         ini.estado === 'patrulhando_ida' ||
+         ini.estado === 'patrulhando_volta') && bfs <= ini.raio) {
       ini.estado = 'perseguindo';
       estado.perseguindo = ini;
     }
 
-    // Fala quando pixel-adjacente
+    // Fala ao encostar
     if (ini.estado === 'perseguindo' && !ini.falaDisparada) {
       const iniCX = ini.x + TILE / 2;
       const iniCY = ini.y + TILE / 2;
@@ -182,7 +285,7 @@ async function verificarInimigos() {
     }
   }
 
-  // 3. Desafio quando pixel-adjacente (minion OU chefe, nunca NPC)
+  // 4. Desafio quando pixel-adjacente (minion OU chefe, nunca NPC)
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -192,7 +295,6 @@ async function verificarInimigos() {
     const iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
 
-    // 44px = corpos praticamente tocando (TILE * 1.1)
     if (pixelDist < TILE * 1.1) {
       await dispararDesafio(ini);
       ini.cooldownDesafio = performance.now() + 1500;
@@ -200,7 +302,7 @@ async function verificarInimigos() {
     }
   }
 
-  // 4. Fuga: se perseguindo e BFS > raio, retorna à origem
+  // 5. Fuga: se perseguindo e BFS > raio, retorna à origem
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -215,6 +317,9 @@ async function verificarInimigos() {
   }
 }
 
+// ------------------------------------------------------------
+// Coleta
+// ------------------------------------------------------------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
