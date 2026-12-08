@@ -2,7 +2,7 @@
 // render.js — desenho no canvas
 // ============================================================
 
-import { estado, sessao, TILE, CORES, MINIONS } from './estado.js';
+import { estado, sessao, TILE, CORES, MINIONS, NPCS } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
 export function redimensionarCanvas() {
@@ -29,24 +29,24 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
-  // Minions e chefe: NÃO desenhar como tile (são desenhados em pixels)
-  if (MINIONS.includes(bloco) || bloco === '&') return '#ffffff';  // chão branco
+  // Entidades (NPC, minion, chefe) → desenhadas separadamente, mostram chão embaixo
+  if (NPCS.includes(bloco) || MINIONS.includes(bloco) || bloco === '&') return '#ffffff';
   if (CORES[bloco]) return CORES[bloco];
   if (bloco === '!') return '#00d0a0';
   if (/[A-O]/.test(bloco)) return '#ff3333';
   if (/[P-Z]/.test(bloco)) return '#aa3333';
   if (/[a-o]/.test(bloco)) return '#00b400';
   if (/[p-z]/.test(bloco)) return '#d0a0ff';
-  if (/[1-6]/.test(bloco)) return '#ff9933';
   return null;
 }
 
-function corDoInimigo(tipo, simbolo) {
-  if (tipo === 'chefe') return '#c00080';
-  if (simbolo === '7') return '#ff6666';
-  if (simbolo === '8') return '#ff4488';
-  if (simbolo === '9') return '#cc3366';
-  if (simbolo === '0') return '#990033';
+function corDaEntidade(ini) {
+  if (ini.tipo === 'npc') return '#ff9933';
+  if (ini.tipo === 'chefe') return '#c00080';
+  if (ini.simbolo === '7') return '#ff6666';
+  if (ini.simbolo === '8') return '#ff4488';
+  if (ini.simbolo === '9') return '#cc3366';
+  if (ini.simbolo === '0') return '#990033';
   return '#ff6666';
 }
 
@@ -93,19 +93,19 @@ export function desenhar() {
     }
   }
 
-  // Desenha inimigos em pixels (suave)
+  // Entidades (NPC, minion, chefe) — desenhadas em pixels, com inset de 1px
   for (const ini of estado.inimigos) {
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
-    ctx.fillStyle = corDoInimigo(ini.tipo, ini.simbolo);
-    ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+    ctx.fillStyle = corDaEntidade(ini);
+    ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
   }
 
   // Personagem
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
-  ctx.fillRect(ppx + 2, ppy + 2, ts - 4, ts - 4);
+  ctx.fillRect(ppx + 1, ppy + 1, ts - 2, ts - 2);
 
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   document.getElementById('hud').textContent =
