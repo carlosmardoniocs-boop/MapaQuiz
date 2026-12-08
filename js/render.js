@@ -2,7 +2,7 @@
 // render.js — desenho no canvas
 // ============================================================
 
-import { estado, sessao, TILE, CORES, MINIONS, NPCS } from './estado.js';
+import { estado, sessao, TILE, CORES, MINIONS, NPCS, SIMB } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
 export function redimensionarCanvas() {
@@ -29,8 +29,8 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
-  // Entidades (NPC, minion, chefe) → desenhadas separadamente, mostram chão embaixo
   if (NPCS.includes(bloco) || MINIONS.includes(bloco) || bloco === '&') return '#ffffff';
+  if (bloco === SIMB.PATRULHA) return '#ffffff';
   if (CORES[bloco]) return CORES[bloco];
   if (bloco === '!') return '#00d0a0';
   if (/[A-O]/.test(bloco)) return '#ff3333';
@@ -41,7 +41,9 @@ function corDoBloco(bloco) {
 }
 
 function corDaEntidade(ini) {
-  if (ini.tipo === 'npc') return '#ff9933';
+  if (ini.tipo === 'npc') {
+    return ini.estado === 'olhando' ? '#ffcc00' : '#ff9933';
+  }
   if (ini.tipo === 'chefe') return '#c00080';
   if (ini.simbolo === '7') return '#ff6666';
   if (ini.simbolo === '8') return '#ff4488';
@@ -93,7 +95,6 @@ export function desenhar() {
     }
   }
 
-  // Entidades (NPC, minion, chefe) — desenhadas em pixels, com inset de 1px
   for (const ini of estado.inimigos) {
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
@@ -101,7 +102,6 @@ export function desenhar() {
     ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
   }
 
-  // Personagem
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
