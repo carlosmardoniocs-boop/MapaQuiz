@@ -39,12 +39,6 @@ export function colideComParede(px, py) {
   return false;
 }
 
-// ------------------------------------------------------------
-// Colisão de entidade (NPC, minion, chefe) em pixel:
-// — bloqueia paredes/barreiras
-// — bloqueia OUTROS NPCs (mas NÃO o próprio tile da entidade)
-// Bug anterior: o próprio tile tinha o símbolo do NPC e travava o movimento
-// ------------------------------------------------------------
 function colideInimigoExcluindo(ini, px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -53,13 +47,12 @@ function colideInimigoExcluindo(ini, px, py) {
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
-    // Ignora o próprio tile da entidade
     if (lin === ini.lin && col === ini.col) continue;
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':') return true;
-    if (NPCS.includes(b)) return true;   // outros NPCs são obstáculos
+    if (NPCS.includes(b)) return true;
   }
   return false;
 }
@@ -137,9 +130,6 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// ------------------------------------------------------------
-// BFS: caminho mais curto (lista de waypoints)
-// ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
 
@@ -241,7 +231,7 @@ export function aplicarMapa(mapaObj) {
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
 
-  // 1ª passada: extrai pontos de patrulha ','
+  // Extrai pontos de patrulha ','
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       if (estado.mapa[lin][col] === SIMB.PATRULHA) {
@@ -251,7 +241,7 @@ export function aplicarMapa(mapaObj) {
     }
   }
 
-  // 2ª passada: extrai NPCs, minions e chefe
+  // Extrai NPCs, minions e chefe — pulando os já derrotados
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       const s = estado.mapa[lin][col];
@@ -270,6 +260,13 @@ export function aplicarMapa(mapaObj) {
       } else if (NPCS.includes(s)) {
         tipo = 'npc';
       } else {
+        continue;
+      }
+
+      // Se foi derrotado numa sessão anterior, remove do mapa e pula
+      const chave = `${tipo}_${lin}_${col}`;
+      if (estado.inimigosDerrotados.has(chave)) {
+        estado.mapa[lin][col] = '.';
         continue;
       }
 
@@ -296,12 +293,12 @@ export function aplicarMapa(mapaObj) {
         caminho: null,
         waypointIdx: 0,
         fasePatrulha: 'ida',
-        missao: null,          // reservado para missões futuras (NPC)
+        missao: null,
       });
     }
   }
 
-  // 3ª passada: inicializa patrulha
+  // Inicializa patrulha
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'chefe') continue;
 
@@ -319,9 +316,6 @@ export function aplicarMapa(mapaObj) {
   }
 }
 
-// ------------------------------------------------------------
-// Movimento suave em pixel — CORRIGIDO
-// ------------------------------------------------------------
 export function moverInimigoPixel(ini, dx, dy) {
   if (dx !== 0) {
     const nx = ini.x + dx;
@@ -389,6 +383,10 @@ export function removerInimigo(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
     estado.mapa[inimigo.lin][inimigo.col] = '.';
   }
+  // Registra derrota para não reviver ao retomar save
+  const chave = `${inimigo.tipo}_${inimigo.origemLin}_${inimigo.origemCol}`;
+  estado.inimigosDerrotados.add(chave);
+
   const idx = estado.inimigos.indexOf(inimigo);
   if (idx >= 0) estado.inimigos.splice(idx, 1);
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
