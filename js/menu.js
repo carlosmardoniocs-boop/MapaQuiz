@@ -2,8 +2,9 @@
 // menu.js — telas do menu
 // ============================================================
 
-import { sessao, CORES_PERSONAGEM, dadosJogo } from './estado.js';
+import { sessao, CORES_PERSONAGEM } from './estado.js';
 import { lerIndice, carregarDadosJogo } from './parser.js';
+import { temSave, apagarSave } from './save.js';
 
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
@@ -213,7 +214,6 @@ async function telaPersonalizacao(aluno) {
   lista.className = 'menu-lista';
   m.appendChild(lista);
 
-  // Lê jogos/index.txt (lista de pastas)
   const pastas = await lerIndice('jogos/index.txt');
 
   if (pastas.length === 0) {
@@ -226,11 +226,33 @@ async function telaPersonalizacao(aluno) {
       const dados = await carregarDadosJogo(pasta);
       if (!dados || !dados.nome) continue;
 
+      const temSaveExistente = temSave(aluno, pasta);
+
       const btn = document.createElement('button');
       btn.className = 'menu-item';
-      btn.innerHTML = `🎮 ${dados.nome}<span class="subtitulo">Clique para jogar</span>`;
-      btn.addEventListener('click', () => iniciarJogo(pasta));
+      const sub = temSaveExistente
+        ? 'Continuar de onde parou'
+        : 'Clique para jogar';
+      btn.innerHTML = `🎮 ${dados.nome}<span class="subtitulo">${sub}</span>`;
+      btn.addEventListener('click', () => iniciarJogo(pasta, false));
       lista.appendChild(btn);
+
+      if (temSaveExistente) {
+        const btnRec = document.createElement('button');
+        btnRec.className = 'menu-botao-voltar';
+        btnRec.textContent = '↺ Recomeçar do zero';
+        btnRec.style.fontSize = '13px';
+        btnRec.style.padding = '8px 16px';
+        btnRec.style.marginTop = '-4px';
+        btnRec.style.marginBottom = '8px';
+        btnRec.addEventListener('click', () => {
+          if (confirm(`Apagar o progresso de "${dados.nome}"?`)) {
+            apagarSave(aluno, pasta);
+            iniciarJogo(pasta, true);
+          }
+        });
+        lista.appendChild(btnRec);
+      }
     }
   }
 
@@ -241,7 +263,8 @@ async function telaPersonalizacao(aluno) {
   m.appendChild(btnVoltar);
 }
 
-async function iniciarJogo(pasta) {
+async function iniciarJogo(pasta, recomecar = false) {
+  if (recomecar) apagarSave(sessao.aluno, pasta);
   sessao.jogo = pasta;
   const { iniciarJogoComSessao } = await import('./main.js');
   iniciarJogoUI();
