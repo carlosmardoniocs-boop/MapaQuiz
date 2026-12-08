@@ -39,7 +39,8 @@ export function colideComParede(px, py) {
   return false;
 }
 
-// Colisão do INIMIGO (só paredes/barreiras — não considera outros seres)
+// Colisão do INIMIGO (paredes + barreiras + NPCs; NÃO bloqueia o jogador
+// aqui, para permitir aproximação pixel a pixel)
 export function colideInimigo(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -52,10 +53,16 @@ export function colideInimigo(px, py) {
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':') return true;
-    // Não colide com outros seres (para poder chegar adjacente ao jogador)
-    if (NPCS.includes(b)) return true; // NPC é obstáculo
+    if (NPCS.includes(b)) return true;
   }
   return false;
+}
+
+// Verifica se o retângulo do inimigo sobrepõe o do jogador (touch-only OK)
+function sobrepoePlayer(x, y) {
+  const p = estado.personagem;
+  return x + TILE - 1 > p.x && x < p.x + TILE - 1 &&
+         y + TILE - 1 > p.y && y < p.y + TILE - 1;
 }
 
 export function tileAtual() {
@@ -151,7 +158,7 @@ export function aplicarMapa(mapaObj) {
       if (MINIONS.includes(s)) {
         tipo = s;
         hpMax = HP_INIMIGO[s] || 3;
-        raio = RAIO_ATENCAO[s] || 1;
+        raio = RAIO_ATENCAO[s] || 3;
         pontos = PONTOS_MINION[s] || 1;
       } else if (s === SIMB.CHEFE) {
         tipo = 'chefe';
@@ -165,10 +172,8 @@ export function aplicarMapa(mapaObj) {
       estado.inimigos.push({
         tipo,
         simbolo: s,
-        // Posição em pixels (para movimento suave)
         x: col * TILE,
         y: lin * TILE,
-        // Posição em tile (para colisão no grid)
         lin,
         col,
         origemLin: lin,
@@ -179,22 +184,23 @@ export function aplicarMapa(mapaObj) {
         hpMax,
         raio,
         pontos,
-        estado: 'parado',      // 'parado' | 'perseguindo'
+        estado: 'parado',
         falaDisparada: false,
+        cooldownDesafio: 0,
+        stuckFrames: 0,
       });
     }
   }
 }
 
-// Move um inimigo em pixels, com colisão (paredes/barreiras)
 export function moverInimigoPixel(ini, dx, dy) {
   if (dx !== 0) {
     const nx = ini.x + dx;
-    if (!colideInimigo(nx, ini.y)) ini.x = nx;
+    if (!colideInimigo(nx, ini.y) && !sobrepoePlayer(nx, ini.y)) ini.x = nx;
   }
   if (dy !== 0) {
     const ny = ini.y + dy;
-    if (!colideInimigo(ini.x, ny)) ini.y = ny;
+    if (!colideInimigo(ini.x, ny) && !sobrepoePlayer(ini.x, ny)) ini.y = ny;
   }
   sincronizarGrid(ini);
 }
@@ -214,19 +220,10 @@ function sincronizarGrid(ini) {
   ini.col = novaCol;
 }
 
+// Apenas INICIA o retorno — não teleporta. O movimento é feito em main.js.
 export function resetarInimigoOrigem(inimigo) {
-  // Limpa grid antigo
-  if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
-    estado.mapa[inimigo.lin][inimigo.col] = '.';
-  }
-  // Volta à origem em pixels e grid
-  inimigo.x = inimigo.origemX;
-  inimigo.y = inimigo.origemY;
-  inimigo.lin = inimigo.origemLin;
-  inimigo.col = inimigo.origemCol;
-  estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
-  inimigo.estado = 'parado';
-  inimigo.falaDisparada = false;
+  inimigo.estado = 'retornando';
+  inimigo.stuckFrames = 0;
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
