@@ -13,7 +13,7 @@ import {
   carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais
 } from './parser.js';
 import {
-  aplicarMapa, encontrarArroba, colideComParede, tileAtual,
+  aplicarMapa, aplicarMapaRetomada, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais,
   moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio,
   calcularCaminho, acharPatrulhaMaisProxima, chegouNaOrigem
@@ -48,8 +48,7 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
       if (visited.has(key)) continue;
       if (nl === targetLin && nc === targetCol) return dist + 1;
       const cel = estado.mapa[nl][nc];
-      if (cel === '#' || cel === '*' || cel === '§' || cel === ':') continue;
-      if (NPCS.includes(cel)) continue;
+      if (cel !== '.') continue;
       visited.add(key);
       queue.push({ lin: nl, col: nc, dist: dist + 1 });
     }
@@ -179,10 +178,6 @@ function moverInimigos() {
       } else {
         ini.stuckFrames = 0;
       }
-      continue;
-    }
-
-    if (ini.estado === 'olhando') {
       continue;
     }
   }
@@ -421,15 +416,12 @@ function loop(tempo) {
 export async function iniciarJogoComSessao(pasta) {
   sessao.jogo = pasta;
 
-  // Salva auto a cada 10s e ao fechar
   setInterval(salvarSave, 10000);
   window.addEventListener('beforeunload', salvarSave);
 
-  // Verifica se há save
   const save = carregarSave(sessao.aluno, pasta);
   const retomando = !!save;
 
-  // Carrega dados do jogo
   const dados = await carregarDadosJogo(pasta);
   dadosJogo.nome = dados.nome;
   dadosJogo.questoes = dados.questoes;
@@ -437,7 +429,6 @@ export async function iniciarJogoComSessao(pasta) {
   dadosJogo.falas = dados.falas;
 
   if (retomando) {
-    // Restaura estado do save
     sessao.corPersonagem = save.corPersonagem || sessao.corPersonagem;
     estado.vida = save.vida;
     estado.vidaMax = save.vidaMax;
@@ -451,13 +442,11 @@ export async function iniciarJogoComSessao(pasta) {
     estado.inimigosDerrotados = new Set(save.inimigosDerrotados || []);
     estado.tempoInicio = Date.now() - (save.tempoJogadoMs || 0);
 
-    // Reidrata Sets de respondidasPorLetra
     estado.respondidasPorLetra = {};
     for (const [letra, arr] of Object.entries(save.respondidasPorLetra || {})) {
       estado.respondidasPorLetra[letra] = new Set(arr);
     }
 
-    // Reidrata Sets de perguntasUsadas
     estado.perguntasUsadas = {};
     for (const [chave, arr] of Object.entries(save.perguntasUsadas || {})) {
       estado.perguntasUsadas[chave] = new Set(arr);
@@ -471,10 +460,8 @@ export async function iniciarJogoComSessao(pasta) {
     window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
 
     try {
-      // Carrega o arquivo do mapa atual
       const pack = await carregarMapaArquivo(save.mapaAtual);
 
-      // Encontra o bloco certo (principal ou por título)
       let bloco = pack.principal;
       if (save.mapaAtualTitulo && save.mapaAtualTitulo !== pack.principal.titulo) {
         for (const b of pack.todos) {
@@ -482,17 +469,32 @@ export async function iniciarJogoComSessao(pasta) {
         }
       }
 
-      // Substitui pelo mapa modificado
-      bloco.linhas = save.mapaModificado.map(l => l.slice());
-
-      aplicarMapa(bloco);
-      estado.nomeMapaArquivo = save.mapaAtual;
-      estado.nomeMapa = bloco.titulo;
+      // PRIMEIRO posiciona o player, DEPOIS aplica o mapa (para calcular caminhos certos)
       estado.personagem.x = save.personagem.x;
       estado.personagem.y = save.personagem.y;
       estado.tileAnterior = save.tileAnterior || { lin: 0, col: 0 };
 
-      // Atualiza barreiras globais (por segurança)
+      bloco.linhas = save.mapaModificado.map(l => l.slice());
+      aplicarMapaRetomada(bloco);
+
+      estado.nomeMapaArquivo = save.mapaAtual;
+      estado.nomeMapa = bloco.titulo;
+
+      // Restaura inimigos diretamente do save (sem depender do grid)
+      estado.inimigos = (save.inimigos || []).map(ini => ({
+        ...ini,
+        cooldownDesafio: 0,
+        stuckFrames: 0,
+        missao: null,
+      }));
+
+      // Re-insere símbolos dos inimigos no grid
+      for (const ini of estado.inimigos) {
+        if (estado.mapa[ini.lin]?.[ini.col] === '.') {
+          estado.mapa[ini.lin][ini.col] = ini.simbolo;
+        }
+      }
+
       atualizarBarreirasGlobais();
 
       esconderLoading();
@@ -516,6 +518,7 @@ export async function iniciarJogoComSessao(pasta) {
   estado.pontosLocais = {};
   estado.pontosGlobais = 0;
   estado.pontuacao = 0;
+  estado.inimigosDerrotados = new Set();
 
   const totalReal = await contarFragmentosGlobais();
   if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
