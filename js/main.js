@@ -1,5 +1,5 @@
 // ============================================================
-// main.js — entrada + loop + patrulha + perseguição + desafios
+// main.js — entrada + loop + patrulha + perseguição + save
 // ============================================================
 
 import {
@@ -24,6 +24,7 @@ import {
   entrarPortalExterno, entrarPortalInterno, sairPortal, finalizarJogo
 } from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
+import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
@@ -56,9 +57,6 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
-// ------------------------------------------------------------
-// Segue um caminho de waypoints. Retorna true se chegou no final.
-// ------------------------------------------------------------
 function seguirCaminho(ini, velocidade) {
   if (!ini.caminho || ini.waypointIdx >= ini.caminho.length) return true;
 
@@ -84,12 +82,8 @@ function seguirCaminho(ini, velocidade) {
   return false;
 }
 
-// ------------------------------------------------------------
-// Inverte a fase de patrulha (ida ↔ volta) e recalcula caminho
-// ------------------------------------------------------------
 function inverterPatrulha(ini) {
   if (ini.fasePatrulha === 'ida') {
-    // Ida terminou; agora volta à origem
     const caminho = calcularCaminho(
       ini.patrulhaDestino.lin, ini.patrulhaDestino.col,
       ini.origemLin, ini.origemCol
@@ -101,10 +95,8 @@ function inverterPatrulha(ini) {
       ini.estado = 'patrulhando_volta';
       return;
     }
-    // Não conseguiu voltar — fica parado
     ini.estado = 'parado';
   } else {
-    // Volta terminou; agora vai de novo
     const caminho = calcularCaminho(
       ini.origemLin, ini.origemCol,
       ini.patrulhaDestino.lin, ini.patrulhaDestino.col
@@ -120,22 +112,17 @@ function inverterPatrulha(ini) {
   }
 }
 
-// ------------------------------------------------------------
-// Movimento dos inimigos
-// ------------------------------------------------------------
 function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
   for (const ini of estado.inimigos) {
-    // Patrulha
     if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
       const chegou = seguirCaminho(ini, VELOCIDADE_PATRULHA);
       if (chegou) inverterPatrulha(ini);
       continue;
     }
 
-    // Perseguição
     if (ini.estado === 'perseguindo') {
       const iniCX = ini.x + TILE / 2;
       const iniCY = ini.y + TILE / 2;
@@ -152,7 +139,6 @@ function moverInimigos() {
       continue;
     }
 
-    // Retorno à origem
     if (ini.estado === 'retornando') {
       const originCX = ini.origemX + TILE / 2;
       const originCY = ini.origemY + TILE / 2;
@@ -196,16 +182,12 @@ function moverInimigos() {
       continue;
     }
 
-    // 'olhando' (NPC perto do jogador) — não se move
     if (ini.estado === 'olhando') {
       continue;
     }
   }
 }
 
-// ------------------------------------------------------------
-// Verificar interações (fala, perseguição, desafio, NPC)
-// ------------------------------------------------------------
 async function verificarInimigos() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
 
@@ -213,7 +195,6 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // 1. Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -224,7 +205,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 2. NPC perto → olha; NPC longe → retoma patrulha
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
 
@@ -234,16 +214,13 @@ async function verificarInimigos() {
     const perto = pixelDist < TILE * 1.5;
 
     if (perto && ini.estado !== 'olhando') {
-      // Para e olha
       if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
         ini.estado = 'olhando';
       }
     } else if (!perto && ini.estado === 'olhando') {
-      // Retoma patrulha de onde parou
       if (ini.caminho && ini.waypointIdx < ini.caminho.length) {
         ini.estado = ini.fasePatrulha === 'ida' ? 'patrulhando_ida' : 'patrulhando_volta';
       } else if (ini.patrulhaDestino) {
-        // Sem caminho válido — recalcula
         const caminho = calcularCaminho(ini.origemLin, ini.origemCol,
           ini.patrulhaDestino.lin, ini.patrulhaDestino.col);
         if (caminho && caminho.length > 0) {
@@ -256,7 +233,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 3. Iniciar perseguição de minion
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
@@ -270,7 +246,6 @@ async function verificarInimigos() {
       estado.perseguindo = ini;
     }
 
-    // Fala ao encostar
     if (ini.estado === 'perseguindo' && !ini.falaDisparada) {
       const iniCX = ini.x + TILE / 2;
       const iniCY = ini.y + TILE / 2;
@@ -285,7 +260,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 4. Desafio quando pixel-adjacente (minion OU chefe, nunca NPC)
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -302,7 +276,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 5. Fuga: se perseguindo e BFS > raio, retorna à origem
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -317,15 +290,13 @@ async function verificarInimigos() {
   }
 }
 
-// ------------------------------------------------------------
-// Coleta
-// ------------------------------------------------------------
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
   estado.pontosLocais[estado.nomeMapaArquivo] = atual + 1;
   estado.pontuacao += 0.2;
   atualizarBarreirasLocais();
+  salvarSave();
 }
 
 function coletarGlobal(lin, col) {
@@ -333,6 +304,7 @@ function coletarGlobal(lin, col) {
   estado.pontosGlobais += 1;
   estado.pontuacao += 0.5;
   atualizarBarreirasGlobais();
+  salvarSave();
 }
 
 function atualizar() {
@@ -448,13 +420,102 @@ function loop(tempo) {
 
 export async function iniciarJogoComSessao(pasta) {
   sessao.jogo = pasta;
-  reiniciarVida();
 
+  // Salva auto a cada 10s e ao fechar
+  setInterval(salvarSave, 10000);
+  window.addEventListener('beforeunload', salvarSave);
+
+  // Verifica se há save
+  const save = carregarSave(sessao.aluno, pasta);
+  const retomando = !!save;
+
+  // Carrega dados do jogo
   const dados = await carregarDadosJogo(pasta);
   dadosJogo.nome = dados.nome;
   dadosJogo.questoes = dados.questoes;
   dadosJogo.pontos = dados.pontos;
   dadosJogo.falas = dados.falas;
+
+  if (retomando) {
+    // Restaura estado do save
+    sessao.corPersonagem = save.corPersonagem || sessao.corPersonagem;
+    estado.vida = save.vida;
+    estado.vidaMax = save.vidaMax;
+    estado.pontuacao = save.pontuacao;
+    estado.pontosLocais = save.pontosLocais || {};
+    estado.pontosGlobais = save.pontosGlobais;
+    estado.metaLocal = save.metaLocal;
+    estado.metaGlobal = save.metaGlobal;
+    estado.respondidas = new Set(save.respondidas || []);
+    estado.miniquizRespondidas = new Set(save.miniquizRespondidas || []);
+    estado.inimigosDerrotados = new Set(save.inimigosDerrotados || []);
+    estado.tempoInicio = Date.now() - (save.tempoJogadoMs || 0);
+
+    // Reidrata Sets de respondidasPorLetra
+    estado.respondidasPorLetra = {};
+    for (const [letra, arr] of Object.entries(save.respondidasPorLetra || {})) {
+      estado.respondidasPorLetra[letra] = new Set(arr);
+    }
+
+    // Reidrata Sets de perguntasUsadas
+    estado.perguntasUsadas = {};
+    for (const [chave, arr] of Object.entries(save.perguntasUsadas || {})) {
+      estado.perguntasUsadas[chave] = new Set(arr);
+    }
+
+    console.log('[save] Retomando progresso de', save.mapaAtualTitulo);
+
+    redimensionarCanvas();
+    configurarInput(interagirComEnter);
+    window.addEventListener('resize', redimensionarCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
+
+    try {
+      // Carrega o arquivo do mapa atual
+      const pack = await carregarMapaArquivo(save.mapaAtual);
+
+      // Encontra o bloco certo (principal ou por título)
+      let bloco = pack.principal;
+      if (save.mapaAtualTitulo && save.mapaAtualTitulo !== pack.principal.titulo) {
+        for (const b of pack.todos) {
+          if (b.titulo === save.mapaAtualTitulo) { bloco = b; break; }
+        }
+      }
+
+      // Substitui pelo mapa modificado
+      bloco.linhas = save.mapaModificado.map(l => l.slice());
+
+      aplicarMapa(bloco);
+      estado.nomeMapaArquivo = save.mapaAtual;
+      estado.nomeMapa = bloco.titulo;
+      estado.personagem.x = save.personagem.x;
+      estado.personagem.y = save.personagem.y;
+      estado.tileAnterior = save.tileAnterior || { lin: 0, col: 0 };
+
+      // Atualiza barreiras globais (por segurança)
+      atualizarBarreirasGlobais();
+
+      esconderLoading();
+      if (!loopIniciado) {
+        loopIniciado = true;
+        requestAnimationFrame(loop);
+      }
+    } catch (e) {
+      console.error('Erro ao retomar save:', e);
+      mostrarErro('Erro ao retomar: ' + e.message);
+    }
+    return;
+  }
+
+  // ============ NOVO JOGO ============
+  reiniciarVida();
+  estado.respondidas = new Set();
+  estado.respondidasPorLetra = {};
+  estado.miniquizRespondidas = new Set();
+  estado.perguntasUsadas = {};
+  estado.pontosLocais = {};
+  estado.pontosGlobais = 0;
+  estado.pontuacao = 0;
 
   const totalReal = await contarFragmentosGlobais();
   if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
@@ -495,6 +556,8 @@ export async function iniciarJogoComSessao(pasta) {
       loopIniciado = true;
       requestAnimationFrame(loop);
     }
+
+    salvarSave();
   } catch (e) {
     console.error(e);
     mostrarErro(e.message);
