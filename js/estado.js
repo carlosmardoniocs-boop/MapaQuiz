@@ -6,7 +6,7 @@ export const TILE = 40;
 export const VELOCIDADE = 4;
 export const VELOCIDADE_INIMIGO = 2;
 export const VELOCIDADE_RETORNO = 1;
-export const VELOCIDADE_PATRULHA = 1;   // patrulha lenta
+export const VELOCIDADE_PATRULHA = 1;
 export const PASSOS_POR_MINQUIZ = 50;
 export const CHANCE_MINQUIZ = 0.001;
 
@@ -73,7 +73,8 @@ export const estado = {
 
   inimigos: [],
   perseguindo: null,
-  pontosPatrulha: [],   // [{lin, col}, ...] — posições dos ',' no mapa atual
+  pontosPatrulha: [],
+  inimigosDerrotados: new Set(),
 
   pontosLocais: {},
   metaLocal: 0,
@@ -101,6 +102,7 @@ export const estado = {
   metadados: {},
   cacheMapas: {},
   cachePerguntas: {},
+  tempoInicio: Date.now(),
 };
 
 export function reiniciarVida() {
@@ -111,4 +113,6 @@ export function reiniciarVida() {
   estado.inimigos = [];
   estado.perseguindo = null;
   estado.perguntasUsadas = {};
+  estado.inimigosDerrotados = new Set();
+  estado.tempoInicio = Date.now();
 }
