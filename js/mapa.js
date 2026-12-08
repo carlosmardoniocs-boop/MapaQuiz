@@ -1,5 +1,5 @@
 // ============================================================
-// mapa.js — colisão, spawn, tileAtual, barreiras, inimigos
+// mapa.js — colisão, spawn, tileAtual, barreiras, entidades
 // ============================================================
 
 import {
@@ -39,8 +39,6 @@ export function colideComParede(px, py) {
   return false;
 }
 
-// Colisão do INIMIGO (paredes + barreiras + NPCs; NÃO bloqueia o jogador
-// aqui, para permitir aproximação pixel a pixel)
 export function colideInimigo(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -58,11 +56,16 @@ export function colideInimigo(px, py) {
   return false;
 }
 
-// Verifica se o retângulo do inimigo sobrepõe o do jogador (touch-only OK)
-function sobrepoePlayer(x, y) {
+// Verifica se o retângulo do inimigo sobrepõe DEMAIS o do jogador
+// (permite leve toque, bloqueia sobreposição total)
+function sobrepoePlayerDemais(x, y) {
   const p = estado.personagem;
-  return x + TILE - 1 > p.x && x < p.x + TILE - 1 &&
-         y + TILE - 1 > p.y && y < p.y + TILE - 1;
+  const cx = x + TILE / 2;
+  const cy = y + TILE / 2;
+  const px = p.x + TILE / 2;
+  const py = p.y + TILE / 2;
+  const dist = Math.hypot(cx - px, cy - py);
+  return dist < TILE * 0.55;   // bloqueia só quando muito sobreposto
 }
 
 export function tileAtual() {
@@ -156,7 +159,7 @@ export function aplicarMapa(mapaObj) {
       let tipo = null, hpMax = 0, raio = 0, pontos = 0;
 
       if (MINIONS.includes(s)) {
-        tipo = s;
+        tipo = 'minion';
         hpMax = HP_INIMIGO[s] || 3;
         raio = RAIO_ATENCAO[s] || 3;
         pontos = PONTOS_MINION[s] || 1;
@@ -165,6 +168,8 @@ export function aplicarMapa(mapaObj) {
         hpMax = hpChefe;
         raio = 999;
         pontos = ptsChefe;
+      } else if (NPCS.includes(s)) {
+        tipo = 'npc';
       } else {
         continue;
       }
@@ -196,11 +201,11 @@ export function aplicarMapa(mapaObj) {
 export function moverInimigoPixel(ini, dx, dy) {
   if (dx !== 0) {
     const nx = ini.x + dx;
-    if (!colideInimigo(nx, ini.y) && !sobrepoePlayer(nx, ini.y)) ini.x = nx;
+    if (!colideInimigo(nx, ini.y) && !sobrepoePlayerDemais(nx, ini.y)) ini.x = nx;
   }
   if (dy !== 0) {
     const ny = ini.y + dy;
-    if (!colideInimigo(ini.x, ny) && !sobrepoePlayer(ini.x, ny)) ini.y = ny;
+    if (!colideInimigo(ini.x, ny) && !sobrepoePlayerDemais(ini.x, ny)) ini.y = ny;
   }
   sincronizarGrid(ini);
 }
@@ -220,7 +225,6 @@ function sincronizarGrid(ini) {
   ini.col = novaCol;
 }
 
-// Apenas INICIA o retorno — não teleporta. O movimento é feito em main.js.
 export function resetarInimigoOrigem(inimigo) {
   inimigo.estado = 'retornando';
   inimigo.stuckFrames = 0;
