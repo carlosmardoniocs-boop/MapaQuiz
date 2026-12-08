@@ -24,7 +24,7 @@ export function carregarSave(aluno, jogo) {
     const raw = localStorage.getItem(chaveSave(aluno, jogo));
     if (!raw) return null;
     const save = JSON.parse(raw);
-    if (save.versao !== 1) return null;
+    if (save.versao !== 2) return null;
     return save;
   } catch {
     return null;
@@ -54,10 +54,10 @@ export function listarSaves() {
 
 export function salvarSave() {
   if (!sessao.aluno || !sessao.jogo) return;
+  if (estado.inimigos === undefined) return;
 
-  // Se um overlay está aberto, ainda salvamos o estado bruto
   const save = {
-    versao: 1,
+    versao: 2,
     aluno: sessao.aluno,
     turma: sessao.turma?.nome || '',
     jogo: sessao.jogo,
@@ -87,6 +87,24 @@ export function salvarSave() {
     metadadosMapa: estado.metadados,
     inimigosDerrotados: Array.from(estado.inimigosDerrotados || []),
     tileAnterior: estado.tileAnterior,
+
+    // Inimigos serializados (posição/estado exatos)
+    inimigos: estado.inimigos.map(ini => ({
+      tipo: ini.tipo,
+      simbolo: ini.simbolo,
+      x: ini.x, y: ini.y,
+      lin: ini.lin, col: ini.col,
+      origemLin: ini.origemLin, origemCol: ini.origemCol,
+      origemX: ini.origemX, origemY: ini.origemY,
+      hp: ini.hp, hpMax: ini.hpMax,
+      raio: ini.raio, pontos: ini.pontos,
+      estado: ini.estado,
+      falaDisparada: ini.falaDisparada,
+      patrulhaDestino: ini.patrulhaDestino,
+      caminho: ini.caminho,
+      waypointIdx: ini.waypointIdx,
+      fasePatrulha: ini.fasePatrulha,
+    })),
   };
 
   try {
