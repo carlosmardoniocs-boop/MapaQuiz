@@ -39,6 +39,10 @@ export function colideComParede(px, py) {
   return false;
 }
 
+// ------------------------------------------------------------
+// Entidades só andam sobre CHÃO PURO ('.') — nunca sobre A, $, a, +, etc.
+// Isso evita destruir portais, itens, perguntas ao passar por cima.
+// ------------------------------------------------------------
 function colideInimigoExcluindo(ini, px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -47,12 +51,13 @@ function colideInimigoExcluindo(ini, px, py) {
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
+    // Ignora o próprio tile da entidade
     if (lin === ini.lin && col === ini.col) continue;
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
-    if (b === '#' || b === '*' || b === '§' || b === ':') return true;
-    if (NPCS.includes(b)) return true;
+    // Só permite mover para chão puro
+    if (b !== '.') return true;
   }
   return false;
 }
@@ -130,6 +135,10 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
+// ------------------------------------------------------------
+// BFS: caminho mais curto — só passa por chão puro ('.')
+// (o ',' de patrulha foi extraído do grid e virou '.')
+// ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
 
@@ -163,9 +172,9 @@ export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJoga
         return caminho;
       }
 
+      // Só passa por chão puro — nada de A, $, a, +, #, *, §, :, NPC, minion, chefe
       const cel = estado.mapa[nl][nc];
-      if (cel === '#' || cel === '*' || cel === '§' || cel === ':') continue;
-      if (NPCS.includes(cel) || MINIONS.includes(cel) || cel === '&') continue;
+      if (cel !== '.') continue;
       if (evitarJogador && nl === player.lin && nc === player.col) continue;
 
       visited.add(key);
@@ -199,8 +208,7 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
       }
 
       const cel = estado.mapa[nl][nc];
-      if (cel === '#' || cel === '*' || cel === '§' || cel === ':') continue;
-      if (NPCS.includes(cel) || MINIONS.includes(cel) || cel === '&') continue;
+      if (cel !== '.') continue;
 
       visited.add(key);
       queue.push({ lin: nl, col: nc, dist: dist + 1 });
@@ -241,7 +249,7 @@ export function aplicarMapa(mapaObj) {
     }
   }
 
-  // Extrai NPCs, minions e chefe — pulando os já derrotados
+  // Extrai NPCs, minions e chefe
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       const s = estado.mapa[lin][col];
@@ -263,7 +271,6 @@ export function aplicarMapa(mapaObj) {
         continue;
       }
 
-      // Se foi derrotado numa sessão anterior, remove do mapa e pula
       const chave = `${tipo}_${lin}_${col}`;
       if (estado.inimigosDerrotados.has(chave)) {
         estado.mapa[lin][col] = '.';
@@ -316,6 +323,32 @@ export function aplicarMapa(mapaObj) {
   }
 }
 
+// ------------------------------------------------------------
+// Aplica mapa em retomada: restaura estado manualmente
+// (não usa aplicarMapa porque este já foi feito pelo save)
+// ------------------------------------------------------------
+export function aplicarMapaRetomada(mapaObj) {
+  estado.mapa = mapaObj.linhas.map(l => l.slice());
+  estado.blocoAtual = mapaObj;
+  estado.metadados = mapaObj.metadados;
+  estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
+  estado.carregado = true;
+
+  estado.inimigos = [];
+  estado.perseguindo = null;
+  estado.pontosPatrulha = [];
+
+  // Extrai pontos de patrulha ','
+  for (let lin = 0; lin < estado.mapa.length; lin++) {
+    for (let col = 0; col < estado.mapa[lin].length; col++) {
+      if (estado.mapa[lin][col] === SIMB.PATRULHA) {
+        estado.pontosPatrulha.push({ lin, col });
+        estado.mapa[lin][col] = '.';
+      }
+    }
+  }
+}
+
 export function moverInimigoPixel(ini, dx, dy) {
   if (dx !== 0) {
     const nx = ini.x + dx;
@@ -333,10 +366,12 @@ function sincronizarGrid(ini) {
   const novaCol = Math.floor((ini.x + TILE / 2) / TILE);
   if (novaLin === ini.lin && novaCol === ini.col) return;
 
+  // Limpa tile antigo (só se ainda tem o símbolo dele)
   if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
     estado.mapa[ini.lin][ini.col] = '.';
   }
-  if (estado.mapa[novaLin]?.[novaCol] !== undefined) {
+  // Coloca no novo (que é sempre '.', garantido por colideInimigoExcluindo)
+  if (estado.mapa[novaLin]?.[novaCol] === '.') {
     estado.mapa[novaLin][novaCol] = ini.simbolo;
   }
   ini.lin = novaLin;
@@ -359,7 +394,9 @@ export function chegouNaOrigem(inimigo) {
   inimigo.y = inimigo.origemY;
   inimigo.lin = inimigo.origemLin;
   inimigo.col = inimigo.origemCol;
-  estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
+  if (estado.mapa[inimigo.origemLin][inimigo.origemCol] === '.') {
+    estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
+  }
   inimigo.falaDisparada = false;
   inimigo.stuckFrames = 0;
   inimigo.caminho = null;
@@ -383,7 +420,6 @@ export function removerInimigo(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
     estado.mapa[inimigo.lin][inimigo.col] = '.';
   }
-  // Registra derrota para não reviver ao retomar save
   const chave = `${inimigo.tipo}_${inimigo.origemLin}_${inimigo.origemCol}`;
   estado.inimigosDerrotados.add(chave);
 
