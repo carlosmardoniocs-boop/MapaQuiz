@@ -1,5 +1,5 @@
 // ============================================================
-// render.js — desenho no canvas
+// render.js — desenho no canvas + HUD
 // ============================================================
 
 import { estado, sessao, TILE, CORES, MINIONS, NPCS, SIMB } from './estado.js';
@@ -50,6 +50,14 @@ function corDaEntidade(ini) {
   if (ini.simbolo === '9') return '#cc3366';
   if (ini.simbolo === '0') return '#990033';
   return '#ff6666';
+}
+
+function contarAcertosFixos() {
+  let total = 0;
+  for (const letra in estado.respondidasPorLetra) {
+    total += estado.respondidasPorLetra[letra].size;
+  }
+  return total;
 }
 
 export function desenhar() {
@@ -107,9 +115,11 @@ export function desenhar() {
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
   ctx.fillRect(ppx + 1, ppy + 1, ts - 2, ts - 2);
 
+  // ---------- HUD ----------
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
+  const acertos = contarAcertosFixos();
   document.getElementById('hud').textContent =
-    `${estado.nomeMapa} | ❤️ ${estado.vida}/${estado.vidaMax} | Pts: ${estado.pontuacao.toFixed(1)} | + ${local}/${estado.metaLocal} | $ ${estado.pontosGlobais}/${estado.metaGlobal}`;
+    `${estado.nomeMapa} | ❤️${estado.vida}/${estado.vidaMax} | 🏆${acertos} | ⭐${estado.pontuacao.toFixed(1)} | +${local}/${estado.metaLocal} | $${estado.pontosGlobais}/${estado.metaGlobal}`;
 }
 
 export function esconderLoading() {
