@@ -10,18 +10,13 @@ import {
   destruirBarreiraAdjacente, removerInimigo,
   resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
+import { salvarSave } from './save.js';
 
-// ------------------------------------------------------------
-// Sorteia pergunta sem repetir até esgotar todas
-// chave: identificador único (ex: 'miniquiz_1', 'desafio_7')
-// ------------------------------------------------------------
 function sortearPergunta(chave, perguntas) {
   if (!estado.perguntasUsadas[chave]) {
     estado.perguntasUsadas[chave] = new Set();
   }
   const usadas = estado.perguntasUsadas[chave];
-
-  // Se todas já foram usadas, reseta
   if (usadas.size >= perguntas.length) usadas.clear();
 
   const disponiveis = [];
@@ -34,9 +29,6 @@ function sortearPergunta(chave, perguntas) {
   return perguntas[idx];
 }
 
-// ------------------------------------------------------------
-// Overlay genérico
-// ------------------------------------------------------------
 function montarOverlay(pergunta, ehMini, batalha) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -117,9 +109,6 @@ function montarOverlay(pergunta, ehMini, batalha) {
   });
 }
 
-// ------------------------------------------------------------
-// Pergunta fixa (a-o)
-// ------------------------------------------------------------
 export async function abrirPergunta(letra) {
   const lista = await carregarPerguntasLetra(letra);
   if (!lista || lista.length === 0) return;
@@ -141,6 +130,7 @@ export async function abrirPergunta(letra) {
         }
       }
     }
+    salvarSave();
     return;
   }
 
@@ -165,11 +155,10 @@ export async function abrirPergunta(letra) {
       }
     }
   }
+
+  salvarSave();
 }
 
-// ------------------------------------------------------------
-// Mini-quiz (fora de combate)
-// ------------------------------------------------------------
 export async function dispararMiniQuiz() {
   const lista = await descobrirMiniQuiz();
   if (!lista || lista.length === 0) return;
@@ -191,16 +180,14 @@ export async function dispararMiniQuiz() {
     estado.pontuacao -= 0.5;
     estado.vida = Math.max(0, estado.vida - 1);
   }
+
+  salvarSave();
 }
 
-// ------------------------------------------------------------
-// Desafio (batalha)
-// ------------------------------------------------------------
 export async function dispararDesafio(inimigo) {
   if (estado.desafioAberto) return;
   estado.desafioAberto = true;
 
-  // Reseta HP do inimigo para o máximo a cada novo desafio
   inimigo.hp = inimigo.hpMax;
 
   const id = inimigo.tipo === 'chefe' ? 'chefe' : inimigo.simbolo;
@@ -248,11 +235,10 @@ export async function dispararDesafio(inimigo) {
     resetarInimigoOrigem(inimigo);
     moverJogadorForaRaio(inimigo);
   }
+
+  salvarSave();
 }
 
-// ------------------------------------------------------------
-// Fala
-// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
