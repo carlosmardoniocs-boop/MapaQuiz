@@ -18,30 +18,31 @@ html, body {
   background: linear-gradient(135deg, #1a2a4a 0%, #0d1b33 100%);
   color: #fff;
   display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
+  align-items: center; justify-content: flex-start;
   padding: 20px;
   overflow-y: auto;
   z-index: 100;
 }
 
 .menu-titulo {
-  font-size: 32px; font-weight: bold;
-  margin-bottom: 8px;
+  font-size: 28px; font-weight: bold;
+  margin: 16px 0 8px;
   text-align: center;
   color: #ffdf00;
   text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
 }
 
 .menu-subtitulo {
-  font-size: 16px; color: #aac;
-  margin-bottom: 32px;
+  font-size: 15px; color: #aac;
+  margin-bottom: 24px;
   text-align: center;
 }
 
 .menu-lista {
   display: flex; flex-direction: column;
   gap: 12px;
-  width: 100%; max-width: 420px;
+  width: 100%; max-width: 480px;
+  padding-bottom: 16px;
 }
 
 .menu-item {
@@ -49,7 +50,7 @@ html, body {
   border: 2px solid rgba(255,255,255,0.2);
   border-radius: 12px;
   padding: 16px 20px;
-  font-size: 18px;
+  font-size: 17px;
   color: #fff;
   text-align: left;
   cursor: pointer;
@@ -61,7 +62,7 @@ html, body {
 
 .menu-item .subtitulo {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   color: #aac;
   margin-top: 4px;
 }
@@ -71,27 +72,22 @@ html, body {
   border: 2px solid rgba(255,255,255,0.2);
   border-radius: 12px;
   padding: 12px 20px;
-  font-size: 16px;
+  font-size: 15px;
   color: #fff;
   cursor: pointer;
-  margin-top: 20px;
+  margin-top: 16px;
   transition: background 0.15s;
+  width: 100%; max-width: 480px;
 }
 .menu-botao-voltar:hover { background: rgba(255,255,255,0.18); }
 
-.menu-botao-vermelho {
-  background: rgba(200, 40, 40, 0.4);
-  border-color: rgba(255, 80, 80, 0.6);
-}
-.menu-botao-vermelho:hover { background: rgba(200, 40, 40, 0.6); }
-
 .menu-cores {
   display: flex; gap: 12px; flex-wrap: wrap;
-  justify-content: center; margin: 20px 0;
+  justify-content: center; margin: 12px 0 24px;
 }
 
 .menu-cor {
-  width: 60px; height: 60px;
+  width: 52px; height: 52px;
   border-radius: 12px;
   border: 3px solid transparent;
   cursor: pointer;
@@ -106,7 +102,222 @@ html, body {
 .menu-info {
   font-size: 14px; color: #aac;
   text-align: center;
-  margin-bottom: 16px;
+  padding: 16px;
+}
+
+/* ============================================================
+   PAINEL DO PROFESSOR
+   ============================================================ */
+.professor-lista {
+  max-width: 640px;
+  gap: 16px;
+}
+
+.professor-turma-titulo {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffdf00;
+  margin-top: 8px;
+  margin-bottom: 4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid rgba(255,223,0,0.3);
+}
+
+.professor-card {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+  transition: background 0.15s;
+}
+.professor-card:hover { background: rgba(255,255,255,0.12); }
+
+.professor-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.professor-card-nome {
+  font-size: 17px; font-weight: bold;
+  color: #fff;
+}
+.professor-card-jogo {
+  font-size: 12px;
+  color: #aac;
+}
+
+.professor-card-corpo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.professor-card-nota,
+.professor-modal-nota {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 14px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+  border-left: 4px solid #ffdf00;
+}
+
+.professor-nota-valor {
+  font-size: 26px;
+  font-weight: bold;
+  color: #ffdf00;
+}
+.professor-nota-label {
+  font-size: 11px;
+  color: #aac;
+}
+
+.professor-card-stats,
+.professor-modal-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #ddd;
+}
+
+.professor-card-status {
+  font-size: 13px;
+  color: #fff;
+}
+
+.professor-card-data {
+  font-size: 11px;
+  color: #889;
+}
+
+.professor-card-acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.professor-btn-detalhes,
+.professor-btn-apagar {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.professor-btn-detalhes {
+  background: rgba(80,140,255,0.7);
+  color: #fff;
+}
+.professor-btn-detalhes:hover { opacity: 0.85; }
+
+.professor-btn-apagar {
+  background: rgba(200,50,50,0.7);
+  color: #fff;
+}
+.professor-btn-apagar:hover { opacity: 0.85; }
+
+.professor-btn-csv {
+  background: rgba(50,150,80,0.5);
+  border-color: rgba(50,200,100,0.5);
+}
+
+/* Modal de detalhes */
+.professor-modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 16px;
+}
+
+.professor-modal-card {
+  background: #1a2a4a;
+  border: 2px solid rgba(255,223,0,0.4);
+  border-radius: 16px;
+  max-width: 520px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+  color: #fff;
+}
+
+.professor-modal-header { display: flex; flex-direction: column; gap: 4px; }
+.professor-modal-nome { font-size: 20px; font-weight: bold; }
+.professor-modal-jogo { font-size: 13px; color: #aac; }
+
+.professor-modal-section {
+  border-top: 1px solid rgba(255,255,255,0.1);
+  padding-top: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.professor-modal-titulo {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ffdf00;
+}
+
+.professor-letras-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+
+.professor-letra {
+  aspect-ratio: 1;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+.professor-letra-ok {
+  background: rgba(50,180,50,0.6);
+  color: #fff;
+}
+.professor-letra-parcial {
+  background: rgba(230,180,50,0.6);
+  color: #fff;
+}
+.professor-letra-vazia {
+  background: rgba(255,255,255,0.1);
+  color: #889;
+}
+
+.professor-modal-legenda {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: #aac;
+  flex-wrap: wrap;
+}
+.professor-modal-legenda > span {
+  display: flex; align-items: center; gap: 4px;
+}
+.professor-modal-legenda .professor-letra {
+  width: 20px; height: 20px;
+  font-size: 10px;
+}
+
+.professor-modal-acoes {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.professor-btn-fechar {
+  width: auto;
+  margin: 0;
+  padding: 10px 20px;
 }
 
 /* ============================================================
@@ -128,12 +339,16 @@ canvas {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top));
   left: calc(8px + env(safe-area-inset-left));
-  color: #fff; font-size: 14px; font-weight: bold;
+  color: #fff; font-size: 13px; font-weight: bold;
   padding: 6px 10px;
   background: rgba(0,0,0,0.55);
   border-radius: 6px;
   text-shadow: 1px 1px 2px #000;
   pointer-events: none; z-index: 10;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #controles { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
