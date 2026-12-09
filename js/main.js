@@ -29,6 +29,10 @@ import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
 
+function ehChaoEntidade(b) {
+  return b === '.' || b === SIMB.PATRULHA;
+}
+
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   if (iniLin === targetLin && iniCol === targetCol) return 0;
   const visited = new Set([`${iniLin},${iniCol}`]);
@@ -48,7 +52,7 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
       if (visited.has(key)) continue;
       if (nl === targetLin && nc === targetCol) return dist + 1;
       const cel = estado.mapa[nl][nc];
-      if (cel !== '.') continue;
+      if (!ehChaoEntidade(cel)) continue;
       visited.add(key);
       queue.push({ lin: nl, col: nc, dist: dist + 1 });
     }
@@ -405,7 +409,7 @@ async function interagirComEnter() {
 
 let ultimoTempo = 0;
 function loop(tempo) {
-  if (tempo - ultimoTempo >= 16) {       // ← CORRIGIDO (sem acento)
+  if (tempo - ultimoTempo >= 16) {
     ultimoTempo = tempo;
     atualizar();
     desenhar();
@@ -489,10 +493,12 @@ export async function iniciarJogoComSessao(pasta) {
         cooldownDesafio: 0,
         stuckFrames: 0,
         missao: null,
+        chaoOriginal: ini.chaoOriginal || '.',
       }));
 
       for (const ini of estado.inimigos) {
-        if (estado.mapa[ini.lin]?.[ini.col] === '.') {
+        if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
+          ini.chaoOriginal = estado.mapa[ini.lin][ini.col];
           estado.mapa[ini.lin][ini.col] = ini.simbolo;
         }
       }
