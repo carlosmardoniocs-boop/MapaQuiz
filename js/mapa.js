@@ -39,6 +39,13 @@ export function colideComParede(px, py) {
   return false;
 }
 
+// ------------------------------------------------------------
+// Chão passável para entidades: '.' ou ','
+// ------------------------------------------------------------
+function ehChaoEntidade(b) {
+  return b === '.' || b === SIMB.PATRULHA;
+}
+
 function colideInimigoExcluindo(ini, px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -51,7 +58,7 @@ function colideInimigoExcluindo(ini, px, py) {
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
-    if (b !== '.') return true;
+    if (!ehChaoEntidade(b)) return true;
   }
   return false;
 }
@@ -129,6 +136,9 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
+// ------------------------------------------------------------
+// BFS: caminho mais curto — aceita '.' e ','
+// ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
 
@@ -163,7 +173,7 @@ export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJoga
       }
 
       const cel = estado.mapa[nl][nc];
-      if (cel !== '.') continue;
+      if (!ehChaoEntidade(cel)) continue;
       if (evitarJogador && nl === player.lin && nc === player.col) continue;
 
       visited.add(key);
@@ -197,7 +207,7 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
       }
 
       const cel = estado.mapa[nl][nc];
-      if (cel !== '.') continue;
+      if (!ehChaoEntidade(cel)) continue;
 
       visited.add(key);
       queue.push({ lin: nl, col: nc, dist: dist + 1 });
@@ -207,7 +217,7 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
 }
 
 // ------------------------------------------------------------
-// Deriva pontos de patrulha do grid (NÃO remove ',' do grid)
+// Deriva pontos de patrulha do grid (mantém ',' no grid)
 // ------------------------------------------------------------
 function derivarPontosPatrulha() {
   estado.pontosPatrulha = [];
@@ -238,7 +248,6 @@ export function aplicarMapa(mapaObj) {
   estado.inimigos = [];
   estado.perseguindo = null;
 
-  // Deriva pontos de patrulha SEM remover ',' do grid
   derivarPontosPatrulha();
 
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
@@ -295,6 +304,7 @@ export function aplicarMapa(mapaObj) {
         waypointIdx: 0,
         fasePatrulha: 'ida',
         missao: null,
+        chaoOriginal: '.',   // guarda o chão original para restaurar ao sair
       });
     }
   }
@@ -341,16 +351,25 @@ export function moverInimigoPixel(ini, dx, dy) {
   sincronizarGrid(ini);
 }
 
+// ------------------------------------------------------------
+// Sincroniza grid, guardando o chão original para restaurar
+// ------------------------------------------------------------
 function sincronizarGrid(ini) {
   const novaLin = Math.floor((ini.y + TILE / 2) / TILE);
   const novaCol = Math.floor((ini.x + TILE / 2) / TILE);
   if (novaLin === ini.lin && novaCol === ini.col) return;
 
+  // Sai do tile antigo: restaura o chão original
   if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
-    estado.mapa[ini.lin][ini.col] = '.';
+    estado.mapa[ini.lin][ini.col] = ini.chaoOriginal || '.';
   }
-  if (estado.mapa[novaLin]?.[novaCol] === '.') {
-    estado.mapa[novaLin][novaCol] = ini.simbolo;
+  // Entra no novo: guarda o chão e coloca o símbolo
+  const alvo = estado.mapa[novaLin]?.[novaCol];
+  if (alvo !== undefined) {
+    ini.chaoOriginal = alvo;
+    if (ehChaoEntidade(alvo)) {
+      estado.mapa[novaLin][novaCol] = ini.simbolo;
+    }
   }
   ini.lin = novaLin;
   ini.col = novaCol;
@@ -366,13 +385,14 @@ export function resetarInimigoOrigem(inimigo) {
 
 export function chegouNaOrigem(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
-    estado.mapa[inimigo.lin][inimigo.col] = '.';
+    estado.mapa[inimigo.lin][inimigo.col] = inimigo.chaoOriginal || '.';
   }
   inimigo.x = inimigo.origemX;
   inimigo.y = inimigo.origemY;
   inimigo.lin = inimigo.origemLin;
   inimigo.col = inimigo.origemCol;
-  if (estado.mapa[inimigo.origemLin][inimigo.origemCol] === '.') {
+  if (ehChaoEntidade(estado.mapa[inimigo.origemLin][inimigo.origemCol])) {
+    inimigo.chaoOriginal = estado.mapa[inimigo.origemLin][inimigo.origemCol];
     estado.mapa[inimigo.origemLin][inimigo.origemCol] = inimigo.simbolo;
   }
   inimigo.falaDisparada = false;
@@ -396,7 +416,7 @@ export function chegouNaOrigem(inimigo) {
 
 export function removerInimigo(inimigo) {
   if (estado.mapa[inimigo.lin]?.[inimigo.col] === inimigo.simbolo) {
-    estado.mapa[inimigo.lin][inimigo.col] = '.';
+    estado.mapa[inimigo.lin][inimigo.col] = inimigo.chaoOriginal || '.';
   }
   const chave = `${inimigo.tipo}_${inimigo.origemLin}_${inimigo.origemCol}`;
   estado.inimigosDerrotados.add(chave);
@@ -426,7 +446,7 @@ export function moverJogadorForaRaio(inimigo) {
       if (t.nl < 0 || t.nl >= estado.mapa.length) continue;
       if (t.nc < 0 || t.nc >= estado.mapa[t.nl].length) continue;
       const cel = estado.mapa[t.nl][t.nc];
-      if (cel !== '.' && cel !== '+' && cel !== '$') continue;
+      if (cel !== '.' && cel !== '+' && cel !== '$' && cel !== SIMB.PATRULHA) continue;
       if (Math.abs(t.nl - inimigo.origemLin) + Math.abs(t.nc - inimigo.origemCol) > inimigo.raio) {
         estado.personagem.x = t.nc * TILE;
         estado.personagem.y = t.nl * TILE;
