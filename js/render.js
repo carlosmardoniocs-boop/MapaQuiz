@@ -29,8 +29,9 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
+  // Entidades e ',': chão branco normal (invisível)
   if (NPCS.includes(bloco) || MINIONS.includes(bloco) || bloco === '&') return '#ffffff';
-  if (bloco === SIMB.PATRULHA) return '#e8f0e8';   // chão esverdeado — marcador de patrulha
+  if (bloco === SIMB.PATRULHA) return '#ffffff';   // invisível — chão normal
   if (CORES[bloco]) return CORES[bloco];
   if (bloco === '!') return '#00d0a0';
   if (/[A-O]/.test(bloco)) return '#ff3333';
@@ -100,14 +101,6 @@ export function desenhar() {
       const py = lin * ts - camY;
       ctx.fillStyle = cor;
       ctx.fillRect(px, py, ts, ts);
-
-      // Pequeno marcador visual no ponto de patrulha
-      if (bloco === SIMB.PATRULHA) {
-        ctx.fillStyle = '#a0c0a0';
-        ctx.beginPath();
-        ctx.arc(px + ts / 2, py + ts / 2, ts * 0.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
   }
 
