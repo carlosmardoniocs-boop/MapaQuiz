@@ -164,16 +164,12 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
-// ------------------------------------------------------------
-// sairPortal — agora funciona mesmo sem pilha (após retomada)
-// ------------------------------------------------------------
 export async function sairPortal(letra) {
   let retorno;
 
   if (estado.pilhaRetorno.length > 0) {
     retorno = estado.pilhaRetorno.pop();
   } else {
-    // Fallback: voltar para mapa_principal, ao lado do portal com o mesmo nome
     retorno = {
       mapa: 'mapa_principal',
       x: null,
@@ -214,18 +210,13 @@ export async function sairPortal(letra) {
         }
       }
     } else {
-      // Fallback: spawn ao lado do portal com o mesmo nome
       let spawn = null;
-      if (retorno.letraFallback) {
-        spawn = spawnSeguro(retorno.letraFallback);
-      }
+      if (retorno.letraFallback) spawn = spawnSeguro(retorno.letraFallback);
       if (!spawn) {
         const arr = encontrarArroba();
         if (arr) spawn = arr;
       }
-      if (!spawn) {
-        spawn = primeiroChaoLivre();
-      }
+      if (!spawn) spawn = primeiroChaoLivre();
       if (spawn) {
         rx = spawn.col * TILE;
         ry = spawn.lin * TILE;
@@ -245,6 +236,10 @@ export async function sairPortal(letra) {
 }
 
 export function finalizarJogo() {
+  // Marca como concluído ANTES de gerar a tela
+  estado.concluido = true;
+  salvarSave();
+
   let totalAcertos = 0;
   for (const letra in estado.respondidasPorLetra) {
     totalAcertos += estado.respondidasPorLetra[letra].size;
