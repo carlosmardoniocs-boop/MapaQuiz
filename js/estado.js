@@ -103,6 +103,8 @@ export const estado = {
   cacheMapas: {},
   cachePerguntas: {},
   tempoInicio: Date.now(),
+  criadoEm: Date.now(),
+  concluido: false,
 };
 
 export function reiniciarVida() {
@@ -115,4 +117,6 @@ export function reiniciarVida() {
   estado.perguntasUsadas = {};
   estado.inimigosDerrotados = new Set();
   estado.tempoInicio = Date.now();
+  estado.criadoEm = Date.now();
+  estado.concluido = false;
 }
