@@ -1,10 +1,10 @@
 // ============================================================
-// menu.js — telas do menu
+// menu.js — telas do menu (com painel do professor)
 // ============================================================
 
 import { sessao, CORES_PERSONAGEM } from './estado.js';
 import { lerIndice, carregarDadosJogo } from './parser.js';
-import { temSave, apagarSave } from './save.js';
+import { temSave, apagarSave, listarSaves } from './save.js';
 
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
@@ -20,6 +20,46 @@ export function iniciarJogoUI() {
   gameDiv().style.display = 'flex';
 }
 
+// ------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------
+function formatarTempo(ms) {
+  const seg = Math.floor((ms || 0) / 1000);
+  const h = Math.floor(seg / 3600);
+  const m = Math.floor((seg % 3600) / 60);
+  const s = seg % 60;
+  if (h > 0) return `${h}h ${m}min`;
+  if (m > 0) return `${m}min ${s}s`;
+  return `${s}s`;
+}
+
+function formatarData(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const dia = String(d.getDate()).padStart(2, '0');
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  const ano = d.getFullYear();
+  const hora = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dia}/${mes}/${ano} ${hora}:${min}`;
+}
+
+function calcularAcertos(save) {
+  let total = 0;
+  for (const letra in (save.respondidasPorLetra || {})) {
+    total += (save.respondidasPorLetra[letra] || []).length;
+  }
+  return total;
+}
+
+function calcularNota(acertos, questoes) {
+  if (!questoes || questoes <= 0) return 0;
+  return Math.min(10, (acertos / questoes) * 10);
+}
+
+// ------------------------------------------------------------
+// Tela inicial
+// ------------------------------------------------------------
 export function telaInicial() {
   mostrarMenu();
   const m = menuDiv();
@@ -45,14 +85,17 @@ export function telaInicial() {
 
   const btnProf = document.createElement('button');
   btnProf.className = 'menu-item';
-  btnProf.innerHTML = '👨‍🏫 Professor<span class="subtitulo">Painel do professor</span>';
+  btnProf.innerHTML = '👨‍🏫 Professor<span class="subtitulo">Painel de resultados</span>';
   btnProf.addEventListener('click', telaProfessor);
   lista.appendChild(btnProf);
 
   m.appendChild(lista);
 }
 
-export function telaProfessor() {
+// ------------------------------------------------------------
+// Painel do Professor
+// ------------------------------------------------------------
+async function telaProfessor() {
   mostrarMenu();
   const m = menuDiv();
 
@@ -63,8 +106,73 @@ export function telaProfessor() {
 
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
-  sub.textContent = 'Em construção';
+  sub.textContent = 'Resultados dos alunos';
   m.appendChild(sub);
+
+  const lista = document.createElement('div');
+  lista.className = 'menu-lista professor-lista';
+  m.appendChild(lista);
+
+  const carregando = document.createElement('div');
+  carregando.className = 'menu-info';
+  carregando.textContent = 'Carregando…';
+  lista.appendChild(carregando);
+
+  const saves = listarSaves();
+
+  if (saves.length === 0) {
+    lista.innerHTML = '';
+    const vazio = document.createElement('div');
+    vazio.className = 'menu-info';
+    vazio.textContent = 'Nenhum aluno jogou ainda.';
+    lista.appendChild(vazio);
+  } else {
+    // Cache de dados dos jogos
+    const cacheJogos = {};
+    const pastasUnicas = [...new Set(saves.map(s => s.jogo))];
+    for (const pasta of pastasUnicas) {
+      try {
+        cacheJogos[pasta] = await carregarDadosJogo(pasta);
+      } catch {
+        cacheJogos[pasta] = { nome: pasta, questoes: 0 };
+      }
+    }
+
+    lista.innerHTML = '';
+
+    // Agrupa por turma
+    const porTurma = {};
+    for (const s of saves) {
+      const t = s.turma || 'Sem turma';
+      if (!porTurma[t]) porTurma[t] = [];
+      porTurma[t].push(s);
+    }
+
+    // Ordena alunos por nome
+    for (const t in porTurma) {
+      porTurma[t].sort((a, b) => (a.aluno || '').localeCompare(b.aluno || ''));
+    }
+
+    // Renderiza cada turma
+    for (const turma in porTurma) {
+      const secao = document.createElement('div');
+      secao.className = 'professor-turma-titulo';
+      secao.textContent = `📚 ${turma}`;
+      lista.appendChild(secao);
+
+      for (const save of porTurma[turma]) {
+        const dados = cacheJogos[save.jogo] || { nome: save.jogo, questoes: 0 };
+        lista.appendChild(criarCardAluno(save, dados));
+      }
+    }
+
+    // Botão exportar CSV
+    const btnCSV = document.createElement('button');
+    btnCSV.className = 'menu-botao-voltar professor-btn-csv';
+    btnCSV.textContent = '📥 Exportar CSV';
+    btnCSV.addEventListener('click', () => exportarCSV(saves, cacheJogos));
+    m.appendChild(btnCSV);
+  }
 
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
@@ -73,6 +181,181 @@ export function telaProfessor() {
   m.appendChild(btnVoltar);
 }
 
+function criarCardAluno(save, dados) {
+  const acertos = calcularAcertos(save);
+  const questoes = dados.questoes || 0;
+  const nota = calcularNota(acertos, questoes);
+  const extras = save.pontuacao || 0;
+  const tempoStr = formatarTempo(save.tempoJogadoMs);
+  const dataStr = formatarData(save.ultimaAtualizacao || save.criadoEm);
+  const status = save.concluido ? '✅ Concluído' : '⏳ Em andamento';
+
+  const card = document.createElement('div');
+  card.className = 'professor-card';
+
+  card.innerHTML = `
+    <div class="professor-card-header">
+      <div class="professor-card-nome">${save.aluno}</div>
+      <div class="professor-card-jogo">${dados.nome || save.jogo}</div>
+    </div>
+    <div class="professor-card-corpo">
+      <div class="professor-card-nota">
+        <div class="professor-nota-valor">${nota.toFixed(1)}</div>
+        <div class="professor-nota-label">de 10</div>
+      </div>
+      <div class="professor-card-stats">
+        <div>🏆 ${acertos}/${questoes}</div>
+        <div>⭐ ${extras.toFixed(1)}</div>
+        <div>⏱️ ${tempoStr}</div>
+      </div>
+    </div>
+    <div class="professor-card-status">${status}</div>
+    <div class="professor-card-data">Última sessão: ${dataStr}</div>
+    <div class="professor-card-acoes">
+      <button class="professor-btn-detalhes">Ver detalhes</button>
+      <button class="professor-btn-apagar">Apagar</button>
+    </div>
+  `;
+
+  card.querySelector('.professor-btn-detalhes').addEventListener('click', () => {
+    mostrarDetalhesAluno(save, dados, acertos, nota, extras);
+  });
+
+  card.querySelector('.professor-btn-apagar').addEventListener('click', () => {
+    if (confirm(`Apagar histórico de ${save.aluno} em "${dados.nome || save.jogo}"?`)) {
+      apagarSave(save.aluno, save.jogo, save.turma);
+      telaProfessor();
+    }
+  });
+
+  return card;
+}
+
+function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
+  const acertos_ = acertos;
+  const nota_ = nota;
+  const extras_ = extras;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'professor-modal';
+
+  const card = document.createElement('div');
+  card.className = 'professor-modal-card';
+
+  // Grid de letras (a-o)
+  const letras = 'abcdefghijklmno';
+  const respondidasSet = new Set(save.respondidas || []);
+  const porLetra = save.respondidasPorLetra || {};
+
+  let gridHTML = '<div class="professor-letras-grid">';
+  for (const letra of letras) {
+    let classe;
+    if (respondidasSet.has(letra)) classe = 'professor-letra-ok';
+    else if (porLetra[letra] && porLetra[letra].length > 0) classe = 'professor-letra-parcial';
+    else classe = 'professor-letra-vazia';
+    gridHTML += `<div class="professor-letra ${classe}">${letra.toUpperCase()}</div>`;
+  }
+  gridHTML += '</div>';
+
+  // Inimigos derrotados
+  const derrotados = save.inimigosDerrotados || [];
+  const minionsMortos = derrotados.filter(c => c.startsWith('minion_')).length;
+  const chefesMortos = derrotados.filter(c => c.startsWith('chefe_')).length;
+
+  // Miniquizzes
+  const miniQtd = (save.miniquizRespondidas || []).length;
+
+  card.innerHTML = `
+    <div class="professor-modal-header">
+      <div class="professor-modal-nome">${save.aluno}</div>
+      <div class="professor-modal-jogo">${dados.nome || save.jogo}</div>
+    </div>
+    <div class="professor-modal-nota">
+      <div class="professor-nota-valor">${nota_.toFixed(1)}</div>
+      <div class="professor-nota-label">de 10</div>
+    </div>
+    <div class="professor-modal-stats">
+      <div>🏆 ${acertos_}/${dados.questoes || 0}</div>
+      <div>⭐ ${extras_.toFixed(1)}</div>
+      <div>⏱️ ${formatarTempo(save.tempoJogadoMs)}</div>
+    </div>
+    <div class="professor-modal-section">
+      <div class="professor-modal-titulo">Perguntas fixas</div>
+      ${gridHTML}
+      <div class="professor-modal-legenda">
+        <span><span class="professor-letra professor-letra-ok">A</span> acertou todas</span>
+        <span><span class="professor-letra professor-letra-parcial">B</span> parcial</span>
+        <span><span class="professor-letra professor-letra-vazia">C</span> não respondeu</span>
+      </div>
+    </div>
+    <div class="professor-modal-section">
+      <div class="professor-modal-titulo">Inimigos derrotados</div>
+      <div>👹 Minions: ${minionsMortos}</div>
+      <div>👑 Chefes: ${chefesMortos}</div>
+      <div>⚡ Mini-quizzes: ${miniQtd}</div>
+    </div>
+    <div class="professor-modal-acoes">
+      <button class="menu-botao-voltar professor-btn-fechar">Fechar</button>
+    </div>
+  `;
+
+  card.querySelector('.professor-btn-fechar').addEventListener('click', () => {
+    document.body.removeChild(overlay);
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) document.body.removeChild(overlay);
+  });
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+}
+
+function exportarCSV(saves, cacheJogos) {
+  const linhas = [[
+    'Nome', 'Turma', 'Jogo', 'Nota', 'Acertos', 'Total de Questões',
+    'Extras', 'Tempo', 'Data', 'Status'
+  ]];
+
+  for (const save of saves) {
+    const dados = cacheJogos[save.jogo] || { nome: save.jogo, questoes: 0 };
+    const acertos = calcularAcertos(save);
+    const questoes = dados.questoes || 0;
+    const nota = calcularNota(acertos, questoes);
+    const tempoStr = formatarTempo(save.tempoJogadoMs);
+    const dataStr = formatarData(save.ultimaAtualizacao || save.criadoEm);
+    const status = save.concluido ? 'Concluído' : 'Em andamento';
+
+    linhas.push([
+      save.aluno,
+      save.turma,
+      dados.nome || save.jogo,
+      nota.toFixed(1).replace('.', ','),
+      acertos,
+      questoes,
+      (save.pontuacao || 0).toFixed(1).replace('.', ','),
+      tempoStr,
+      dataStr,
+      status,
+    ]);
+  }
+
+  const csvContent = linhas
+    .map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `resultados_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ------------------------------------------------------------
+// Fluxo do aluno (inalterado)
+// ------------------------------------------------------------
 async function telaTurmas() {
   mostrarMenu();
   const m = menuDiv();
