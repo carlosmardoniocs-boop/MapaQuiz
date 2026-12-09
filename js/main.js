@@ -361,13 +361,13 @@ function atualizar() {
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
-      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal(letra);   // ← passa letra
+      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal(letra);
       else entrarPortalExterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
       const idBlocoAtual = estado.blocoAtual?.id || '';
-      if (idBlocoAtual === letra) sairPortal(letra);   // ← passa letra
+      if (idBlocoAtual === letra) sairPortal(letra);
       else entrarPortalInterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
@@ -405,7 +405,7 @@ async function interagirComEnter() {
 
 let ultimoTempo = 0;
 function loop(tempo) {
-  if (tempo - últimoTempo >= 16) {
+  if (tempo - ultimoTempo >= 16) {       // ← CORRIGIDO (sem acento)
     ultimoTempo = tempo;
     atualizar();
     desenhar();
@@ -478,7 +478,6 @@ export async function iniciarJogoComSessao(pasta) {
       estado.nomeMapaArquivo = save.mapaAtual;
       estado.nomeMapa = bloco.titulo;
 
-      // CORREÇÃO: tileAnterior = posição atual (evita disparo imediato)
       estado.tileAnterior = {
         lin: Math.floor(estado.personagem.y / TILE),
         col: Math.floor(estado.personagem.x / TILE),
@@ -492,7 +491,6 @@ export async function iniciarJogoComSessao(pasta) {
         missao: null,
       }));
 
-      // Re-insere símbolos dos inimigos no grid
       for (const ini of estado.inimigos) {
         if (estado.mapa[ini.lin]?.[ini.col] === '.') {
           estado.mapa[ini.lin][ini.col] = ini.simbolo;
