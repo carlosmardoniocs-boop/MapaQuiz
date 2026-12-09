@@ -16,7 +16,7 @@ import {
   aplicarMapa, aplicarMapaRetomada, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasGlobais,
   moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio,
-  calcularCaminho, acharPatrulhaMaisProxima, chegouNaOrigem
+  chegouNaOrigem
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
@@ -60,58 +60,79 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
-function seguirCaminho(ini, velocidade) {
-  if (!ini.caminho || ini.waypointIdx >= ini.caminho.length) return true;
+// ------------------------------------------------------------
+// PATRULHA — caminhada direta com detecção de travado
+// ------------------------------------------------------------
+function moverPatrulha(ini) {
+  if (!ini.patrulhaDestino) {
+    ini.estado = 'parado';
+    return;
+  }
 
-  const alvo = ini.caminho[ini.waypointIdx];
-  const alvoX = alvo.col * TILE;
-  const alvoY = alvo.lin * TILE;
+  const vaiParaPatrulha = ini.fasePatrulha === 'ida';
+  const alvoX = vaiParaPatrulha
+    ? ini.patrulhaDestino.col * TILE
+    : ini.origemX;
+  const alvoY = vaiParaPatrulha
+    ? ini.patrulhaDestino.lin * TILE
+    : ini.origemY;
 
   const diffX = alvoX - ini.x;
   const diffY = alvoY - ini.y;
   const dist = Math.hypot(diffX, diffY);
 
-  if (dist < velocidade * 1.5) {
-    ini.x = alvoX;
-    ini.y = alvoY;
-    ini.waypointIdx++;
-    return ini.waypointIdx >= ini.caminho.length;
-  }
-
-  const dx = Math.sign(diffX) * Math.min(velocidade, Math.abs(diffX));
-  const dy = Math.sign(diffY) * Math.min(velocidade, Math.abs(diffY));
-
-  moverInimigoPixel(ini, dx, dy);
-  return false;
-}
-
-function inverterPatrulha(ini) {
-  if (ini.fasePatrulha === 'ida') {
-    const caminho = calcularCaminho(
-      ini.patrulhaDestino.lin, ini.patrulhaDestino.col,
-      ini.origemLin, ini.origemCol
-    );
-    if (caminho && caminho.length > 0) {
-      ini.caminho = caminho;
-      ini.waypointIdx = 0;
+  // Chegou no alvo: inverte fase
+  if (dist < VELOCIDADE_PATRULHA * 2.5) {
+    if (vaiParaPatrulha) {
       ini.fasePatrulha = 'volta';
       ini.estado = 'patrulhando_volta';
-      return;
-    }
-    ini.estado = 'parado';
-  } else {
-    const caminho = calcularCaminho(
-      ini.origemLin, ini.origemCol,
-      ini.patrulhaDestino.lin, ini.patrulhaDestino.col
-    );
-    if (caminho && caminho.length > 0) {
-      ini.caminho = caminho;
-      ini.waypointIdx = 0;
+    } else {
       ini.fasePatrulha = 'ida';
       ini.estado = 'patrulhando_ida';
-      return;
     }
-    ini.estado = 'parado';
+    ini.stuckFrames = 0;
+    return;
+  }
+
+  const oldX = ini.x, oldY = ini.y;
+
+  let dx = 0, dy = 0;
+  if (Math.abs(diffX) > Math.abs(diffY)) {
+    dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
+  } else {
+    dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
+  }
+
+  moverInimigoPixel(ini, dx, dy);
+
+  // Se ficou parado, tenta o eixo perpendicular
+  if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
+    if (dx !== 0 && Math.abs(diffY) > 0.5) {
+      const dyAlt = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
+      moverInimigoPixel(ini, 0, dyAlt);
+    } else if (dy !== 0 && Math.abs(diffX) > 0.5) {
+      const dxAlt = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
+      moverInimigoPixel(ini, dxAlt, 0);
+    }
+
+    // Ainda travado: conta frames. Após ~1.5s, desiste e inverte.
+    if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
+      ini.stuckFrames = (ini.stuckFrames || 0) + 1;
+      if (ini.stuckFrames > 90) {
+        if (vaiParaPatrulha) {
+          ini.fasePatrulha = 'volta';
+          ini.estado = 'patrulhando_volta';
+        } else {
+          ini.fasePatrulha = 'ida';
+          ini.estado = 'patrulhando_ida';
+        }
+        ini.stuckFrames = 0;
+      }
+    } else {
+      ini.stuckFrames = 0;
+    }
+  } else {
+    ini.stuckFrames = 0;
   }
 }
 
@@ -121,8 +142,7 @@ function moverInimigos() {
 
   for (const ini of estado.inimigos) {
     if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
-      const chegou = seguirCaminho(ini, VELOCIDADE_PATRULHA);
-      if (chegou) inverterPatrulha(ini);
+      moverPatrulha(ini);
       continue;
     }
 
@@ -194,6 +214,7 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
+  // 1. Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -204,6 +225,7 @@ async function verificarInimigos() {
     }
   }
 
+  // 2. NPC: para quando perto, retoma quando longe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
 
@@ -212,26 +234,22 @@ async function verificarInimigos() {
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
     const perto = pixelDist < TILE * 1.5;
 
-    if (perto && ini.estado !== 'olhando') {
+    if (perto) {
       if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
+        ini.estadoAnterior = ini.estado;
         ini.estado = 'olhando';
       }
-    } else if (!perto && ini.estado === 'olhando') {
-      if (ini.caminho && ini.waypointIdx < ini.caminho.length) {
+    } else if (ini.estado === 'olhando') {
+      if (ini.estadoAnterior) {
+        ini.estado = ini.estadoAnterior;
+        ini.estadoAnterior = null;
+      } else {
         ini.estado = ini.fasePatrulha === 'ida' ? 'patrulhando_ida' : 'patrulhando_volta';
-      } else if (ini.patrulhaDestino) {
-        const caminho = calcularCaminho(ini.origemLin, ini.origemCol,
-          ini.patrulhaDestino.lin, ini.patrulhaDestino.col);
-        if (caminho && caminho.length > 0) {
-          ini.caminho = caminho;
-          ini.waypointIdx = 0;
-          ini.fasePatrulha = 'ida';
-          ini.estado = 'patrulhando_ida';
-        }
       }
     }
   }
 
+  // 3. Minion: começa a perseguir
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
@@ -259,6 +277,7 @@ async function verificarInimigos() {
     }
   }
 
+  // 4. Desafio quando pixel-adjacente
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -275,6 +294,7 @@ async function verificarInimigos() {
     }
   }
 
+  // 5. Fuga: se perseguindo e longe, retorna
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -494,6 +514,7 @@ export async function iniciarJogoComSessao(pasta) {
         stuckFrames: 0,
         missao: null,
         chaoOriginal: ini.chaoOriginal || '.',
+        estadoAnterior: null,
       }));
 
       for (const ini of estado.inimigos) {
