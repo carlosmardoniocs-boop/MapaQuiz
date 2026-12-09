@@ -361,13 +361,13 @@ function atualizar() {
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
-      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal();
+      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal(letra);   // ← passa letra
       else entrarPortalExterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
       const idBlocoAtual = estado.blocoAtual?.id || '';
-      if (idBlocoAtual === letra) sairPortal();
+      if (idBlocoAtual === letra) sairPortal(letra);   // ← passa letra
       else entrarPortalInterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
@@ -405,7 +405,7 @@ async function interagirComEnter() {
 
 let ultimoTempo = 0;
 function loop(tempo) {
-  if (tempo - ultimoTempo >= 16) {
+  if (tempo - últimoTempo >= 16) {
     ultimoTempo = tempo;
     atualizar();
     desenhar();
@@ -469,10 +469,8 @@ export async function iniciarJogoComSessao(pasta) {
         }
       }
 
-      // PRIMEIRO posiciona o player, DEPOIS aplica o mapa (para calcular caminhos certos)
       estado.personagem.x = save.personagem.x;
       estado.personagem.y = save.personagem.y;
-      estado.tileAnterior = save.tileAnterior || { lin: 0, col: 0 };
 
       bloco.linhas = save.mapaModificado.map(l => l.slice());
       aplicarMapaRetomada(bloco);
@@ -480,7 +478,13 @@ export async function iniciarJogoComSessao(pasta) {
       estado.nomeMapaArquivo = save.mapaAtual;
       estado.nomeMapa = bloco.titulo;
 
-      // Restaura inimigos diretamente do save (sem depender do grid)
+      // CORREÇÃO: tileAnterior = posição atual (evita disparo imediato)
+      estado.tileAnterior = {
+        lin: Math.floor(estado.personagem.y / TILE),
+        col: Math.floor(estado.personagem.x / TILE),
+      };
+      estado.portalAtivo = null;
+
       estado.inimigos = (save.inimigos || []).map(ini => ({
         ...ini,
         cooldownDesafio: 0,
