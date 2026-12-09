@@ -39,10 +39,6 @@ export function colideComParede(px, py) {
   return false;
 }
 
-// ------------------------------------------------------------
-// Entidades só andam sobre CHÃO PURO ('.') — nunca sobre A, $, a, +, etc.
-// Isso evita destruir portais, itens, perguntas ao passar por cima.
-// ------------------------------------------------------------
 function colideInimigoExcluindo(ini, px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -51,12 +47,10 @@ function colideInimigoExcluindo(ini, px, py) {
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
-    // Ignora o próprio tile da entidade
     if (lin === ini.lin && col === ini.col) continue;
     if (lin < 0 || lin >= estado.mapa.length) return true;
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
-    // Só permite mover para chão puro
     if (b !== '.') return true;
   }
   return false;
@@ -135,10 +129,6 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// ------------------------------------------------------------
-// BFS: caminho mais curto — só passa por chão puro ('.')
-// (o ',' de patrulha foi extraído do grid e virou '.')
-// ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
 
@@ -172,7 +162,6 @@ export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJoga
         return caminho;
       }
 
-      // Só passa por chão puro — nada de A, $, a, +, #, *, §, :, NPC, minion, chefe
       const cel = estado.mapa[nl][nc];
       if (cel !== '.') continue;
       if (evitarJogador && nl === player.lin && nc === player.col) continue;
@@ -217,6 +206,20 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
   return null;
 }
 
+// ------------------------------------------------------------
+// Deriva pontos de patrulha do grid (NÃO remove ',' do grid)
+// ------------------------------------------------------------
+function derivarPontosPatrulha() {
+  estado.pontosPatrulha = [];
+  for (let lin = 0; lin < estado.mapa.length; lin++) {
+    for (let col = 0; col < estado.mapa[lin].length; col++) {
+      if (estado.mapa[lin][col] === SIMB.PATRULHA) {
+        estado.pontosPatrulha.push({ lin, col });
+      }
+    }
+  }
+}
+
 export function aplicarMapa(mapaObj) {
   if (estado.blocoAtual) {
     estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
@@ -234,22 +237,13 @@ export function aplicarMapa(mapaObj) {
 
   estado.inimigos = [];
   estado.perseguindo = null;
-  estado.pontosPatrulha = [];
+
+  // Deriva pontos de patrulha SEM remover ',' do grid
+  derivarPontosPatrulha();
 
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
 
-  // Extrai pontos de patrulha ','
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === SIMB.PATRULHA) {
-        estado.pontosPatrulha.push({ lin, col });
-        estado.mapa[lin][col] = '.';
-      }
-    }
-  }
-
-  // Extrai NPCs, minions e chefe
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       const s = estado.mapa[lin][col];
@@ -305,7 +299,6 @@ export function aplicarMapa(mapaObj) {
     }
   }
 
-  // Inicializa patrulha
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'chefe') continue;
 
@@ -323,10 +316,6 @@ export function aplicarMapa(mapaObj) {
   }
 }
 
-// ------------------------------------------------------------
-// Aplica mapa em retomada: restaura estado manualmente
-// (não usa aplicarMapa porque este já foi feito pelo save)
-// ------------------------------------------------------------
 export function aplicarMapaRetomada(mapaObj) {
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.blocoAtual = mapaObj;
@@ -336,17 +325,8 @@ export function aplicarMapaRetomada(mapaObj) {
 
   estado.inimigos = [];
   estado.perseguindo = null;
-  estado.pontosPatrulha = [];
 
-  // Extrai pontos de patrulha ','
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === SIMB.PATRULHA) {
-        estado.pontosPatrulha.push({ lin, col });
-        estado.mapa[lin][col] = '.';
-      }
-    }
-  }
+  derivarPontosPatrulha();
 }
 
 export function moverInimigoPixel(ini, dx, dy) {
@@ -366,11 +346,9 @@ function sincronizarGrid(ini) {
   const novaCol = Math.floor((ini.x + TILE / 2) / TILE);
   if (novaLin === ini.lin && novaCol === ini.col) return;
 
-  // Limpa tile antigo (só se ainda tem o símbolo dele)
   if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
     estado.mapa[ini.lin][ini.col] = '.';
   }
-  // Coloca no novo (que é sempre '.', garantido por colideInimigoExcluindo)
   if (estado.mapa[novaLin]?.[novaCol] === '.') {
     estado.mapa[novaLin][novaCol] = ini.simbolo;
   }
