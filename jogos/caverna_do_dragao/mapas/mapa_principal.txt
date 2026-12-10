@@ -16,10 +16,13 @@ TÍTULO:
 Chamado à Aventura
 
 INTRO:
-Colete os fragmentos ($) para abrir a câmara secreta.
+E uma grande aventura te espera. Cuidado para não se perder na masmorra profunda
 
 1:
-Colete o fragmento ($) e responda 'a' para abrir a câmara.
+Colete os fragmentos ($) para abrir a câmara secreta.
+
+7:
+Você acha que é capaz de me derrotar?
 
 A:
 Saída para a Caverna dos Ecos
