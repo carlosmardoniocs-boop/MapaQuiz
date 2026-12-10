@@ -1,15 +1,15 @@
 ###########
-#@...1....#
-#.........#
-#..#####..#
-#..#...#..#
-#..#.A.#..#
-#..#...#..#
-#..#.$.#..#
-#..#...#..#
-#..##*##..#
-#....a....#
-#.........#
+#....#....#
+#.A..#..B.#
+#....#....#
+####*#*####
+#..7b#a7..#
+#.#######.#
+#,...#...,#
+####...####
+#......#..#
+#@.....§..#
+#.....1#.!#
 ###########
 
 TÍTULO:
@@ -19,7 +19,7 @@ INTRO:
 Colete os fragmentos ($) para abrir a câmara secreta.
 
 1:
-Professor: Colete o fragmento ($) e responda 'a' para abrir a câmara.
+Colete o fragmento ($) e responda 'a' para abrir a câmara.
 
 A:
 Saída para a Caverna dos Ecos
