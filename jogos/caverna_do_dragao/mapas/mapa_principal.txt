@@ -16,9 +16,10 @@ INTRO:
 Você desperta em uma sala circular. Há uma porta enorme com três encaixes. Ao lado, uma inscrição antiga.
 Três partes formam o caminho. Três escolhas revelarão o destino. Somente aquele que compreender poderá partir.
 
+PORTAIS:
+A = mapa_A
+
 1:
 Eron - Finalmente alguém acordou! Pensei que ficaria sozinho aqui para sempre.
 Eron - Aquela porta é nossa saída. Mas os fragmentos da chave estão espalhados pela masmorra.
 
-A:
-Saída para o Corredor dos Perdidos
