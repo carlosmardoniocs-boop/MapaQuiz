@@ -21,7 +21,7 @@ import {
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
 import {
-  entrarPortalExterno, entrarPortalInterno, sairPortal, finalizarJogo
+  usarPortalExterno, entrarPortalInterno, sairPortalInterno, finalizarJogo
 } from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
@@ -60,9 +60,6 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
-// ------------------------------------------------------------
-// PATRULHA — caminhada direta com detecção de travado
-// ------------------------------------------------------------
 function moverPatrulha(ini) {
   if (!ini.patrulhaDestino) {
     ini.estado = 'parado';
@@ -81,7 +78,6 @@ function moverPatrulha(ini) {
   const diffY = alvoY - ini.y;
   const dist = Math.hypot(diffX, diffY);
 
-  // Chegou no alvo: inverte fase
   if (dist < VELOCIDADE_PATRULHA * 2.5) {
     if (vaiParaPatrulha) {
       ini.fasePatrulha = 'volta';
@@ -105,7 +101,6 @@ function moverPatrulha(ini) {
 
   moverInimigoPixel(ini, dx, dy);
 
-  // Se ficou parado, tenta o eixo perpendicular
   if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
     if (dx !== 0 && Math.abs(diffY) > 0.5) {
       const dyAlt = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
@@ -115,7 +110,6 @@ function moverPatrulha(ini) {
       moverInimigoPixel(ini, dxAlt, 0);
     }
 
-    // Ainda travado: conta frames. Após ~1.5s, desiste e inverte.
     if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
       ini.stuckFrames = (ini.stuckFrames || 0) + 1;
       if (ini.stuckFrames > 90) {
@@ -214,7 +208,6 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // 1. Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -225,7 +218,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 2. NPC: para quando perto, retoma quando longe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
 
@@ -249,7 +241,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 3. Minion: começa a perseguir
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
@@ -277,7 +268,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 4. Desafio quando pixel-adjacente
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -294,7 +284,6 @@ async function verificarInimigos() {
     }
   }
 
-  // 5. Fuga: se perseguindo e longe, retorna
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -385,13 +374,12 @@ function atualizar() {
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_EXTERNOS.includes(letra)) {
-      if (estado.nomeMapaArquivo === `mapa_${letra}`) sairPortal(letra);
-      else entrarPortalExterno(letra);
+      usarPortalExterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
       const idBlocoAtual = estado.blocoAtual?.id || '';
-      if (idBlocoAtual === letra) sairPortal(letra);
+      if (idBlocoAtual === letra) sairPortalInterno(letra);
       else entrarPortalInterno(letra);
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
