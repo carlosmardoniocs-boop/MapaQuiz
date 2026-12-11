@@ -68,6 +68,16 @@ export async function carregarDadosJogo(pasta) {
   }
 }
 
+// ------------------------------------------------------------
+// MAPA
+// Regras:
+//   - Enquanto não aparecer o primeiro metadado (PALAVRA:),
+//     toda linha não-vazia é parte do mapa (mesmo com espaços iniciais).
+//   - Espaços são convertidos em '#' (parede) — o desenho fica
+//     visualmente coerente em formato de pirâmide, losango etc.
+//   - Linhas mais curtas são preenchidas com '#' até a largura máxima.
+//   - A partir do primeiro PALAVRA:, tudo é metadado.
+// ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
 
@@ -75,6 +85,7 @@ export function parseMapa(texto) {
   const metadados = {};
   let chaveAtual = null;
   let bufferMetadado = [];
+  let emMetadados = false;
 
   const flush = () => {
     if (chaveAtual !== null) {
@@ -84,30 +95,41 @@ export function parseMapa(texto) {
   };
 
   for (const linha of linhas) {
-    if (/^#[^ ]/.test(linha)) {
-      flush();
-      chaveAtual = null;
-      mapa.push(linha.split(''));
-      continue;
-    }
+    // Metadado?
     const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
     if (m) {
+      emMetadados = true;
       flush();
       chaveAtual = m[1].toUpperCase();
       if (m[2].trim()) bufferMetadado.push(m[2]);
       continue;
     }
+
+    // Linha vazia
     if (linha.trim() === '') continue;
-    if (chaveAtual !== null) bufferMetadado.push(linha);
+
+    // Se já entrou em metadados, é conteúdo
+    if (emMetadados) {
+      if (chaveAtual !== null) bufferMetadado.push(linha);
+      continue;
+    }
+
+    // Senão, é linha de mapa (com ou sem espaços iniciais)
+    mapa.push(linha.split('').map(c => c === ' ' ? '#' : c));
   }
   flush();
 
-  const largura = mapa.reduce((max, l) => Math.max(max, l.length), 0);
+  // Padding: linhas mais curtas viram '#' até a largura máxima
+  const larguraMax = mapa.reduce((max, l) => Math.max(max, l.length), 0);
+  for (const linha of mapa) {
+    while (linha.length < larguraMax) linha.push('#');
+  }
+
   const id = (metadados['ID'] || metadados['TÍTULO'] || '?').trim();
 
   return {
     linhas: mapa,
-    largura,
+    largura: larguraMax,
     altura: mapa.length,
     metadados,
     id,
@@ -169,6 +191,9 @@ export async function contarFragmentosGlobais() {
   return total;
 }
 
+// ------------------------------------------------------------
+// PERGUNTA (com herança de TEXTO: e ITEM:)
+// ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
   const perguntas = [];
@@ -267,6 +292,9 @@ export async function carregarPerguntasLetra(letra) {
   }
 }
 
+// ------------------------------------------------------------
+// MINI-QUIZ
+// ------------------------------------------------------------
 let listaMiniQuizCache = null;
 
 export async function descobrirMiniQuiz() {
