@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais (com fallback para retomada)
+// transicao.js — portais externos (PORTAIS:) + internos (ID:)
 // ============================================================
 
 import {
@@ -12,6 +12,9 @@ import {
 } from './mapa.js';
 import { salvarSave } from './save.js';
 
+// ------------------------------------------------------------
+// Transição com fade + snapshot
+// ------------------------------------------------------------
 export async function transicionar(fn) {
   if (estado.emTransicao) return false;
   estado.emTransicao = true;
@@ -54,10 +57,12 @@ export async function transicionar(fn) {
   estado.emTransicao = false;
 
   if (sucesso) salvarSave();
-
   return sucesso;
 }
 
+// ------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------
 function acharPosicao(letra) {
   for (let l = 0; l < estado.mapa.length; l++) {
     for (let c = 0; c < estado.mapa[l].length; c++) {
@@ -102,39 +107,148 @@ function primeiroChaoLivre() {
   return null;
 }
 
-export async function entrarPortalExterno(letra) {
-  const nomeMapa = `mapa_${letra}`;
-  const retorno = {
+// ------------------------------------------------------------
+// Lê destino do portal do metadado PORTAIS:
+//   PORTAIS:
+//   A = mapa_principal
+//   B = caverna
+// ------------------------------------------------------------
+export function destinoDoPortal(letra) {
+  const portais = estado.metadados['PORTAIS'] || '';
+  for (const l of portais.split('\n')) {
+    const m = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
+    if (m && m[1].toUpperCase() === letra.toUpperCase()) {
+      return m[2].trim();
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------------------
+// Ajusta posição se cair em cima de um portal (evita re-trigger)
+// ------------------------------------------------------------
+function moverParaForaDePortal(rx, ry) {
+  const col = Math.floor(rx / TILE);
+  const lin = Math.floor(ry / TILE);
+  const simb = estado.mapa[lin]?.[col];
+  if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) {
+    return { rx, ry };
+  }
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
+    const nl = lin + dl, nc = col + dc;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '.') {
+      return { rx: nc * TILE, ry: nl * TILE };
+    }
+  }
+  return { rx, ry };
+}
+
+// ------------------------------------------------------------
+// Retornar (pop da pilha)
+// ------------------------------------------------------------
+async function retornarViaPortal() {
+  const retorno = estado.pilhaRetorno.length > 0
+    ? estado.pilhaRetorno.pop()
+    : { mapa: 'mapa_principal', x: null, y: null };
+
+  await transicionar(async () => {
+    const pack = await carregarMapaArquivo(retorno.mapa);
+    const bloco = retorno.idBloco
+      ? (pack.porId[retorno.idBloco] || pack.principal)
+      : pack.principal;
+    aplicarMapa(bloco);
+    estado.nomeMapaArquivo = retorno.mapa;
+    estado.nomeMapa = bloco.titulo;
+    atualizarBarreirasGlobais();
+
+    let rx, ry;
+    if (retorno.x !== null && retorno.y !== null) {
+      ({ rx, ry } = moverParaForaDePortal(retorno.x, retorno.y));
+    } else {
+      const spawn = primeiroChaoLivre() || encontrarArroba() || { lin: 0, col: 0 };
+      rx = spawn.col * TILE;
+      ry = spawn.lin * TILE;
+    }
+
+    estado.personagem.x = rx;
+    estado.personagem.y = ry;
+    estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
+    estado.portalAtivo = null;
+  });
+}
+
+// ------------------------------------------------------------
+// Entrar em novo mapa (push na pilha)
+// ------------------------------------------------------------
+async function entrarNoMapa(destino, letra) {
+  const origem = {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
+    letra,
   };
 
   await transicionar(async () => {
-    const pack = await carregarMapaArquivo(nomeMapa);
+    const pack = await carregarMapaArquivo(destino);
     aplicarMapa(pack.principal);
-    estado.nomeMapaArquivo = nomeMapa;
+    estado.nomeMapaArquivo = destino;
     estado.nomeMapa = pack.principal.titulo;
     atualizarBarreirasGlobais();
 
-    const spawn = spawnSeguro(letra);
-    if (!spawn) throw new Error(`Portal ${letra}: sem chão livre`);
+    let spawn = spawnSeguro(letra);
+    if (!spawn) spawn = primeiroChaoLivre();
+    if (!spawn) throw new Error(`Portal ${letra}: mapa "${destino}" sem chão livre`);
 
     estado.personagem.x = spawn.col * TILE;
     estado.personagem.y = spawn.lin * TILE;
-    estado.pilhaRetorno.push(retorno);
+    estado.pilhaRetorno.push(origem);
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
 }
 
+// ------------------------------------------------------------
+// PORTAL EXTERNO — decide entre entrar ou retornar
+// ------------------------------------------------------------
+export async function usarPortalExterno(letra) {
+  const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
+  const declarado = destinoDoPortal(letra);
+
+  let ehRetorno = false;
+
+  if (declarado) {
+    // Novo sistema: se o topo da pilha aponta para o mesmo destino, é retorno
+    if (topo && topo.mapa === declarado) ehRetorno = true;
+  } else {
+    // Compatibilidade: convenção antiga mapa_X
+    const destinoLegacy = `mapa_${letra}`;
+    if (estado.nomeMapaArquivo === destinoLegacy && topo) ehRetorno = true;
+    if (estado.nomeMapaArquivo === destinoLegacy && !topo) {
+      // Retomada sem pilha — força retorno pro principal
+      ehRetorno = true;
+    }
+  }
+
+  if (ehRetorno) {
+    return await retornarViaPortal();
+  }
+
+  const destino = declarado || `mapa_${letra}`;
+  return await entrarNoMapa(destino, letra);
+}
+
+// ------------------------------------------------------------
+// PORTAL INTERNO (P–Z) — inalterado
+// ------------------------------------------------------------
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
   if (!pack) {
     console.warn(`[portal ${letra}] cache ausente`);
     return;
   }
-
   const bloco = pack.porId[letra];
   if (!bloco) {
     console.warn(`[portal ${letra}] FALHOU: sem bloco com 'ID: ${letra}'`);
@@ -164,20 +278,12 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
-export async function sairPortal(letra) {
-  let retorno;
-
-  if (estado.pilhaRetorno.length > 0) {
-    retorno = estado.pilhaRetorno.pop();
-  } else {
-    retorno = {
-      mapa: 'mapa_principal',
-      x: null,
-      y: null,
-      idBloco: null,
-      letraFallback: letra || null,
-    };
+export async function sairPortalInterno(letra) {
+  if (estado.pilhaRetorno.length === 0) {
+    console.warn(`[portal interno ${letra}] pilha vazia`);
+    return;
   }
+  const retorno = estado.pilhaRetorno.pop();
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
@@ -188,55 +294,20 @@ export async function sairPortal(letra) {
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
 
-    let rx, ry;
-
-    if (retorno.x !== null && retorno.y !== null) {
-      rx = retorno.x;
-      ry = retorno.y;
-
-      const col = Math.floor(rx / TILE);
-      const lin = Math.floor(ry / TILE);
-      const simb = estado.mapa[lin]?.[col];
-      if (simb && (PORTAIS_EXTERNOS.includes(simb) || PORTAIS_INTERNOS.includes(simb))) {
-        const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-        for (const [dl, dc] of dirs) {
-          const nl = lin + dl, nc = col + dc;
-          if (nl < 0 || nl >= estado.mapa.length) continue;
-          if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-          if (estado.mapa[nl][nc] === '.') {
-            rx = nc * TILE; ry = nl * TILE;
-            break;
-          }
-        }
-      }
-    } else {
-      let spawn = null;
-      if (retorno.letraFallback) spawn = spawnSeguro(retorno.letraFallback);
-      if (!spawn) {
-        const arr = encontrarArroba();
-        if (arr) spawn = arr;
-      }
-      if (!spawn) spawn = primeiroChaoLivre();
-      if (spawn) {
-        rx = spawn.col * TILE;
-        ry = spawn.lin * TILE;
-      } else {
-        rx = TILE; ry = TILE;
-      }
-    }
+    let rx = retorno.x, ry = retorno.y;
+    ({ rx, ry } = moverParaForaDePortal(rx, ry));
 
     estado.personagem.x = rx;
     estado.personagem.y = ry;
-    estado.tileAnterior = {
-      lin: Math.floor(ry / TILE),
-      col: Math.floor(rx / TILE),
-    };
+    estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
     estado.portalAtivo = null;
   });
 }
 
+// ------------------------------------------------------------
+// Finalizar
+// ------------------------------------------------------------
 export function finalizarJogo() {
-  // Marca como concluído ANTES de gerar a tela
   estado.concluido = true;
   salvarSave();
 
