@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais externos (PORTAIS:) + internos (ID:)
+// transicao.js — portais externos (PORTAIS:) e internos (busca por letra)
 // ============================================================
 
 import {
@@ -77,6 +77,8 @@ function spawnSeguro(letra) {
   if (!posPortal) return null;
 
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+
+  // Raio 1
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl;
     const nc = posPortal.col + dc;
@@ -84,6 +86,7 @@ function spawnSeguro(letra) {
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') return { lin: nl, col: nc };
   }
+  // Raio 2
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl * 2;
     const nc = posPortal.col + dc * 2;
@@ -93,6 +96,22 @@ function spawnSeguro(letra) {
       const mi = posPortal.lin + dl;
       const mj = posPortal.col + dc;
       if (estado.mapa[mi]?.[mj] === '.') return { lin: nl, col: nc };
+    }
+  }
+  // Raio 3
+  for (const [dl, dc] of dirs) {
+    const nl = posPortal.lin + dl * 3;
+    const nc = posPortal.col + dc * 3;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '.') {
+      const mi1 = posPortal.lin + dl;
+      const mj1 = posPortal.col + dc;
+      const mi2 = posPortal.lin + dl * 2;
+      const mj2 = posPortal.col + dc * 2;
+      if (estado.mapa[mi1]?.[mj1] === '.' && estado.mapa[mi2]?.[mj2] === '.') {
+        return { lin: nl, col: nc };
+      }
     }
   }
   return null;
@@ -107,26 +126,6 @@ function primeiroChaoLivre() {
   return null;
 }
 
-// ------------------------------------------------------------
-// Lê destino do portal do metadado PORTAIS:
-//   PORTAIS:
-//   A = mapa_principal
-//   B = caverna
-// ------------------------------------------------------------
-export function destinoDoPortal(letra) {
-  const portais = estado.metadados['PORTAIS'] || '';
-  for (const l of portais.split('\n')) {
-    const m = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
-    if (m && m[1].toUpperCase() === letra.toUpperCase()) {
-      return m[2].trim();
-    }
-  }
-  return null;
-}
-
-// ------------------------------------------------------------
-// Ajusta posição se cair em cima de um portal (evita re-trigger)
-// ------------------------------------------------------------
 function moverParaForaDePortal(rx, ry) {
   const col = Math.floor(rx / TILE);
   const lin = Math.floor(ry / TILE);
@@ -147,8 +146,19 @@ function moverParaForaDePortal(rx, ry) {
 }
 
 // ------------------------------------------------------------
-// Retornar (pop da pilha)
+// PORTAL EXTERNO — PORTAIS: no mapa declara o destino
 // ------------------------------------------------------------
+export function destinoDoPortal(letra) {
+  const portais = estado.metadados['PORTAIS'] || '';
+  for (const l of portais.split('\n')) {
+    const m = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
+    if (m && m[1].toUpperCase() === letra.toUpperCase()) {
+      return m[2].trim();
+    }
+  }
+  return null;
+}
+
 async function retornarViaPortal() {
   const retorno = estado.pilhaRetorno.length > 0
     ? estado.pilhaRetorno.pop()
@@ -156,9 +166,16 @@ async function retornarViaPortal() {
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
-    const bloco = retorno.idBloco
-      ? (pack.porId[retorno.idBloco] || pack.principal)
-      : pack.principal;
+
+    let bloco = pack.principal;
+    if (retorno.tituloBloco) {
+      for (const b of pack.todos) {
+        if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
+      }
+    } else if (retorno.idBloco) {
+      bloco = pack.porId[retorno.idBloco] || pack.principal;
+    }
+
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
@@ -180,15 +197,13 @@ async function retornarViaPortal() {
   });
 }
 
-// ------------------------------------------------------------
-// Entrar em novo mapa (push na pilha)
-// ------------------------------------------------------------
 async function entrarNoMapa(destino, letra) {
   const origem = {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
     letra,
+    tituloBloco: estado.blocoAtual?.titulo || null,
   };
 
   await transicionar(async () => {
@@ -210,9 +225,6 @@ async function entrarNoMapa(destino, letra) {
   });
 }
 
-// ------------------------------------------------------------
-// PORTAL EXTERNO — decide entre entrar ou retornar
-// ------------------------------------------------------------
 export async function usarPortalExterno(letra) {
   const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
@@ -220,38 +232,54 @@ export async function usarPortalExterno(letra) {
   let ehRetorno = false;
 
   if (declarado) {
-    // Novo sistema: se o topo da pilha aponta para o mesmo destino, é retorno
     if (topo && topo.mapa === declarado) ehRetorno = true;
   } else {
-    // Compatibilidade: convenção antiga mapa_X
     const destinoLegacy = `mapa_${letra}`;
     if (estado.nomeMapaArquivo === destinoLegacy && topo) ehRetorno = true;
-    if (estado.nomeMapaArquivo === destinoLegacy && !topo) {
-      // Retomada sem pilha — força retorno pro principal
-      ehRetorno = true;
-    }
+    if (estado.nomeMapaArquivo === destinoLegacy && !topo) ehRetorno = true;
   }
 
-  if (ehRetorno) {
-    return await retornarViaPortal();
-  }
+  if (ehRetorno) return await retornarViaPortal();
 
   const destino = declarado || `mapa_${letra}`;
   return await entrarNoMapa(destino, letra);
 }
 
 // ------------------------------------------------------------
-// PORTAL INTERNO (P–Z) — inalterado
+// PORTAL INTERNO — busca bloco do mesmo arquivo cujo mapa tenha a letra
+// (diferente do bloco atual)
 // ------------------------------------------------------------
+function blocoTemLetra(bloco, letra) {
+  for (const linha of bloco.linhas) {
+    for (const c of linha) {
+      if (c === letra) return true;
+    }
+  }
+  return false;
+}
+
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
   if (!pack) {
     console.warn(`[portal ${letra}] cache ausente`);
     return;
   }
-  const bloco = pack.porId[letra];
+
+  // 1. Busca bloco diferente do atual que tenha a letra no mapa
+  let bloco = null;
+  for (const b of pack.todos) {
+    if (b === estado.blocoAtual) continue;
+    if (blocoTemLetra(b, letra)) {
+      bloco = b;
+      break;
+    }
+  }
+
+  // 2. Fallback: por ID
+  if (!bloco) bloco = pack.porId[letra];
+
   if (!bloco) {
-    console.warn(`[portal ${letra}] FALHOU: sem bloco com 'ID: ${letra}'`);
+    console.warn(`[portal ${letra}] nenhum bloco com '${letra}' encontrado em ${estado.nomeMapaArquivo}`);
     return;
   }
 
@@ -259,6 +287,7 @@ export async function entrarPortalInterno(letra) {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
+    tituloBloco: estado.blocoAtual?.titulo || null,
     idBloco: estado.blocoAtual?.id || null,
   };
 
@@ -278,18 +307,19 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
+// Mantido para compatibilidade (não é mais chamado pelo fluxo atual)
 export async function sairPortalInterno(letra) {
-  if (estado.pilhaRetorno.length === 0) {
-    console.warn(`[portal interno ${letra}] pilha vazia`);
-    return;
-  }
+  if (estado.pilhaRetorno.length === 0) return;
   const retorno = estado.pilhaRetorno.pop();
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
-    const bloco = retorno.idBloco
-      ? (pack.porId[retorno.idBloco] || pack.principal)
-      : pack.principal;
+    let bloco = pack.principal;
+    if (retorno.tituloBloco) {
+      for (const b of pack.todos) {
+        if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
+      }
+    }
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
