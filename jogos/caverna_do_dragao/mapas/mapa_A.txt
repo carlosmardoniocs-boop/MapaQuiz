@@ -19,6 +19,9 @@ Corredor dos Perdidos
 INTRO:
 Um corredor estreito, com estátuas quebradas e marcas de antigas batalhas. O caminho se divide em duas direções
 
+PORTAIS:
+A = mapa_principal
+
 2:
 Lira - Não confie nas criaturas. Algumas delas já foram pessoas como nós.
 Lira - Encontre os três fragmentos. Mas não abra a porta sem conhecer a história deles.
