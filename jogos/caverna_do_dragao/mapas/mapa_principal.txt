@@ -1,28 +1,24 @@
-###########
+      #####
+#######.A.#
+#.........#
+#.#########
+#...,#....#
 #....#....#
-#.A..#..B.#
+#@...§.#..#
 #....#....#
-####*#*####
-#..7b#a7..#
-#.#######.#
-#,...#...,#
-####...####
-#......#..#
-#@.....§..#
-#.....1#.!#
+#...1#....#
 ###########
 
 TÍTULO:
-Chamado à Aventura
+Câmara do Despertar
 
 INTRO:
-E uma grande aventura te espera. Cuidado para não se perder na masmorra profunda
+Você desperta em uma sala circular. Há uma porta enorme com três encaixes. Ao lado, uma inscrição antiga.
+Três partes formam o caminho. Três escolhas revelarão o destino. Somente aquele que compreender poderá partir.
 
 1:
-Colete os fragmentos ($) para abrir a câmara secreta.
-
-7:
-Você acha que é capaz de me derrotar?
+Eron - Finalmente alguém acordou! Pensei que ficaria sozinho aqui para sempre.
+Eron - Aquela porta é nossa saída. Mas os fragmentos da chave estão espalhados pela masmorra.
 
 A:
-Saída para a Caverna dos Ecos
+Saída para o Corredor dos Perdidos
