@@ -82,6 +82,9 @@ Jardim Subterrâneo
 INTRO:
 Um jardim subterrâneo iluminado por cogumelos mágicos. Parece um lugar seguro, mas criaturas espreitam entre as plantas.
 
+PORTAIS:
+B = mapa_B
+
 2:
 Lira - Este lugar era bonito antes de a escuridão chegar.
 Lira - As criaturas não nasceram más. A prisão está consumindo tudo ao redor.
@@ -95,5 +98,3 @@ Esqueleto - Ordem... proteger... fragmento...
 Q:
 Volta para Corredor dos Perdidos
 
-B:
-Passagem para a Torre das Correntes
