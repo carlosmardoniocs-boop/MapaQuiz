@@ -1,0 +1,32 @@
+       ###
+      ##.##
+     ##...##
+    ##.....##
+   ##...#...##
+  ##5..#.#...##
+###...#...#...##
+#B...#!.$..9...#
+###...#...#...##
+  ##,..#.#...##
+   ##...#...##
+    ##.....##
+     ##...##
+      ##.##
+       ###
+
+TÍTULO:
+Torre das Correntes
+
+INTRO:
+Uma torre subterrânea sustentada por correntes gigantescas. No centro, sobre um pedestal, está o primeiro fragmento da chave.
+
+5:
+Sir Aldric - Afaste-se do pedestal! Você não compreende o perigo.
+Sir Aldric - Jurei proteger este lugar. Mesmo que precise permanecer aqui por toda a eternidade.
+Sir Aldric - Se levar essa peça, estará mais perto da saída. Mas também estará mais perto de libertar aquilo que aprisionamos.
+
+9:
+Golem - PROTEGER... FRAGMENTO... PROTEGER...
+
+B:
+Volta para Jardim Subterrâneo
