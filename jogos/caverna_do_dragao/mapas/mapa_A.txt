@@ -1,52 +1,96 @@
-#####################
-#A..............7...#
-#....2....+.........#
-#b..................#
-#*###################
-#...................#
-#....8....+.........#
-#..................c#
-###################*#
-#.........#.........#
-#.T...$...:....+....#
-#.........#.........#
-#####################
+###########
+#P.*a.b*.Q#
+#####.#####
+   #,.7#
+   ##.##
+   #...#
+   ##.##
+   #7.,#
+   ##.##
+   #...#
+   ##.##
+   #2..#
+   ##A##
+   #####
 
 TÍTULO:
-Caverna dos Ecos
+Corredor dos Perdidos
 
 INTRO:
-Você entrou na caverna. Responda as perguntas para abrir a passagem e encontrar a saída.
-
-META:
-3
+Um corredor estreito, com estátuas quebradas e marcas de antigas batalhas. O caminho se divide em duas direções
 
 2:
-Como você é inteligente!
+Lira - Não confie nas criaturas. Algumas delas já foram pessoas como nós.
+Lira - Encontre os três fragmentos. Mas não abra a porta sem conhecer a história deles.
 
-b:
-Pergunta sobre verbos
+7:
+Goblin - Não vá adiante! O mestre não gosta de visitantes!
 
-c:
-Pergunta sobre advérbios
+7:
+Goblin: - Você também está procurando a chave? Então não estamos tão diferentes!
+
 
 A:
-Voltar para a Entrada do Sertão
+Voltar para a Câmara do Despertar
 
-T:
-Ir para Câmara Secreta
+P:
+Ir para Forja Esquecida
+
+Q:
+Ir para Jardim Subterrâneo
 
 ===
 
-#############
-#T.&..#.....#
-#.....#.....#
-#..$..#.....#
-#.....§....!#
-#############
+ ###########
+##....#...3##
+#...#...#...###
+#..#..$..#...P#
+#...#...#...###
+##....#...,##
+ ###########
 
 TÍTULO:
-Câmara Secreta
+Forja Esquecida
 
-ID:
-T
+INTRO:
+Uma antiga oficina subterrânea. Ferramentas enferrujadas, fornalhas apagadas e correntes enormes.
+
+3:
+Brann - Quem mandou você mexer nas minhas ferramentas?
+Brann - Essa chave não é uma chave comum. Foi feita para abrir uma prisão.
+Brann - Eu construí os fragmentos. Na época, pensei que estava ajudando a salvar o mundo.
+
+P:
+Volta para Corredor dos Perdidos
+
+===
+
+   ###############
+  ##....7.......8##
+###2.#.#..#..#.#..###
+#Q.......###.....b*B#
+###..#.#..#..#.#..###
+  ##....,.......,##
+   ###############
+
+TÍTULO:
+Jardim Subterrâneo
+
+INTRO:
+Um jardim subterrâneo iluminado por cogumelos mágicos. Parece um lugar seguro, mas criaturas espreitam entre as plantas.
+
+2:
+Lira - Este lugar era bonito antes de a escuridão chegar.
+Lira - As criaturas não nasceram más. A prisão está consumindo tudo ao redor.
+
+7:
+Goblin - O fragmento está na torre! Mas eu não vou até lá!
+
+8:
+Esqueleto - Ordem... proteger... fragmento...
+
+Q:
+Volta para Corredor dos Perdidos
+
+B:
+Passagem para a Torre das Correntes
