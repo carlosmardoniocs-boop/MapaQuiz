@@ -71,12 +71,13 @@ export async function carregarDadosJogo(pasta) {
 // ------------------------------------------------------------
 // MAPA
 // Regras:
-//   - Enquanto não aparecer o primeiro metadado (PALAVRA:),
-//     toda linha não-vazia é parte do mapa (mesmo com espaços iniciais).
-//   - Espaços são convertidos em '#' (parede) — o desenho fica
-//     visualmente coerente em formato de pirâmide, losango etc.
-//   - Linhas mais curtas são preenchidas com '#' até a largura máxima.
-//   - A partir do primeiro PALAVRA:, tudo é metadado.
+//   - Linhas não-vazias antes do primeiro PALAVRA: são mapa
+//   - Espaços e tabs são PRESERVADOS como ' ' (vazio, invisível, impassável)
+//     → preserva o formato de pirâmide / corredor
+//   - Pad com ' ' até a largura máxima
+//   - Metadados: chave UPPERCASE seguida de ':' (sem /i, para não confundir
+//     nomes como "Goblin:" no meio de texto)
+//   - Chaves duplicadas são concatenadas (dois 7: viram uma fala só)
 // ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
@@ -89,14 +90,19 @@ export function parseMapa(texto) {
 
   const flush = () => {
     if (chaveAtual !== null) {
-      metadados[chaveAtual] = bufferMetadado.join('\n').trim();
+      const valor = bufferMetadado.join('\n').trim();
+      if (metadados[chaveAtual]) {
+        metadados[chaveAtual] += '\n' + valor;
+      } else {
+        metadados[chaveAtual] = valor;
+      }
       bufferMetadado = [];
     }
   };
 
   for (const linha of linhas) {
-    // Metadado?
-    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
+    // Metadado: PALAVRA: — só letras/dígitos/& no INÍCIO da linha (sem /i)
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/);
     if (m) {
       emMetadados = true;
       flush();
@@ -105,27 +111,37 @@ export function parseMapa(texto) {
       continue;
     }
 
-    // Linha vazia
     if (linha.trim() === '') continue;
 
-    // Se já entrou em metadados, é conteúdo
     if (emMetadados) {
       if (chaveAtual !== null) bufferMetadado.push(linha);
       continue;
     }
 
-    // Senão, é linha de mapa (com ou sem espaços iniciais)
-    mapa.push(linha.split('').map(c => c === ' ' ? '#' : c));
+    // Linha de mapa: preserva espaços como ' '
+    mapa.push(linha.split(''));
   }
   flush();
 
-  // Padding: linhas mais curtas viram '#' até a largura máxima
+  // Pad com ' ' até a largura máxima
   const larguraMax = mapa.reduce((max, l) => Math.max(max, l.length), 0);
   for (const linha of mapa) {
-    while (linha.length < larguraMax) linha.push('#');
+    while (linha.length < larguraMax) linha.push(' ');
   }
 
   const id = (metadados['ID'] || metadados['TÍTULO'] || '?').trim();
+
+  // Diagnóstico: procura portal A
+  let temA = false;
+  for (const linha of mapa) {
+    for (const c of linha) {
+      if (c === 'A') { temA = true; break; }
+    }
+    if (temA) break;
+  }
+  if (!temA) {
+    console.warn(`[parser] Mapa "${id}" não tem portal A no grid`);
+  }
 
   return {
     linhas: mapa,
@@ -140,7 +156,7 @@ export function parseMapa(texto) {
 export function dividirBlocos(texto) {
   return texto
     .split(/^===\s*$/m)
-    .map(b => b.trim())
+    .map(b => b.replace(/^[\r\n]+|[\r\n]+$/g, ''))  // só remove quebras de linha
     .filter(b => b.length > 0);
 }
 
@@ -192,7 +208,7 @@ export async function contarFragmentosGlobais() {
 }
 
 // ------------------------------------------------------------
-// PERGUNTA (com herança de TEXTO: e ITEM:)
+// PERGUNTA
 // ------------------------------------------------------------
 export function parsePergunta(texto) {
   const blocos = dividirBlocos(texto);
@@ -232,7 +248,7 @@ export function parsePergunta(texto) {
         continue;
       }
 
-      const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/i);
+      const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/);
       if (mMeta) {
         flush();
         chaveAtual = mMeta[1].toUpperCase();
