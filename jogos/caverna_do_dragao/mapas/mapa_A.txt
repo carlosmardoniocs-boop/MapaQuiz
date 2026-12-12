@@ -30,7 +30,7 @@ Lira - Encontre os três fragmentos. Mas não abra a porta sem conhecer a histó
 Goblin - Não vá adiante! O mestre não gosta de visitantes!
 
 7:
-Goblin: - Você também está procurando a chave? Então não estamos tão diferentes!
+Goblin - Você também está procurando a chave? Então não estamos tão diferentes!
 
 
 A:
