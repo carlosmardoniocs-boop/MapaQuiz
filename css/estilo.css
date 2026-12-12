@@ -469,3 +469,13 @@ canvas {
 .quiz-feedback {
   font-size: 16px; font-weight: bold; text-align: center; color: #444;
 }
+
+/* Nome do personagem nas falas */
+.quiz-fala-nome {
+  font-size: 13px;
+  font-weight: bold;
+  color: #4477dd;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
