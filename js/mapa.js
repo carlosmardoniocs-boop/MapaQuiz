@@ -22,10 +22,6 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
-// ------------------------------------------------------------
-// Colisão do JOGADOR — bloqueia paredes, barreiras, seres,
-// NPCs, minions, chefe e ESPAÇOS (void)
-// ------------------------------------------------------------
 export function colideComParede(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -38,7 +34,7 @@ export function colideComParede(px, py) {
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':') return true;
-    if (b === ' ' || b === '\t') return true;   // void bloqueia
+    if (b === ' ' || b === '\t') return true;
     if (NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE) return true;
   }
   return false;
@@ -183,36 +179,20 @@ export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJoga
   return null;
 }
 
-export function acharPatrulhaMaisProxima(iniLin, iniCol) {
-  if (estado.pontosPatrulha.length === 0) return null;
+export function acharPatrulhaMaisProxima(iniLin, iniCol, disponiveis) {
+  const lista = disponiveis || estado.pontosPatrulha;
+  if (lista.length === 0) return null;
 
-  const visited = new Set();
-  const queue = [{ lin: iniLin, col: iniCol, dist: 0 }];
-  visited.add(`${iniLin},${iniCol}`);
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-
-  while (queue.length > 0) {
-    const { lin, col, dist } = queue.shift();
-
-    for (const [dl, dc] of dirs) {
-      const nl = lin + dl, nc = col + dc;
-      if (nl < 0 || nl >= estado.mapa.length) continue;
-      if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-      const key = `${nl},${nc}`;
-      if (visited.has(key)) continue;
-
-      for (const pt of estado.pontosPatrulha) {
-        if (pt.lin === nl && pt.col === nc) return { lin: nl, col: nc };
-      }
-
-      const cel = estado.mapa[nl][nc];
-      if (!ehChaoEntidade(cel)) continue;
-
-      visited.add(key);
-      queue.push({ lin: nl, col: nc, dist: dist + 1 });
+  let melhor = null, melhorDist = Infinity;
+  for (const pt of lista) {
+    if (pt.taken) continue;
+    const d = Math.abs(pt.lin - iniLin) + Math.abs(pt.col - iniCol);
+    if (d < melhorDist) {
+      melhorDist = d;
+      melhor = pt;
     }
   }
-  return null;
+  return melhor;
 }
 
 function derivarPontosPatrulha() {
@@ -220,7 +200,7 @@ function derivarPontosPatrulha() {
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       if (estado.mapa[lin][col] === SIMB.PATRULHA) {
-        estado.pontosPatrulha.push({ lin, col });
+        estado.pontosPatrulha.push({ lin, col, taken: false });
       }
     }
   }
@@ -305,13 +285,19 @@ export function aplicarMapa(mapaObj) {
     }
   }
 
-  for (const ini of estado.inimigos) {
-    if (ini.tipo === 'chefe') continue;
+  // Reivindica pontos únicos: NPCs primeiro, depois minions
+  const ordenados = [
+    ...estado.inimigos.filter(i => i.tipo === 'npc'),
+    ...estado.inimigos.filter(i => i.tipo === 'minion'),
+  ];
 
-    const destino = acharPatrulhaMaisProxima(ini.origemLin, ini.origemCol);
+  for (const ini of ordenados) {
+    const destino = acharPatrulhaMaisProxima(ini.origemLin, ini.origemCol, estado.pontosPatrulha);
     if (!destino) continue;
 
-    ini.patrulhaDestino = destino;
+    destino.taken = true;
+    ini.patrulhaDestino = { lin: destino.lin, col: destino.col };
+
     const caminho = calcularCaminho(ini.origemLin, ini.origemCol, destino.lin, destino.col);
     if (caminho && caminho.length > 0) {
       ini.caminho = caminho;
