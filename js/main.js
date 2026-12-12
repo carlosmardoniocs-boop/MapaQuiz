@@ -21,7 +21,7 @@ import {
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
 import {
-  usarPortalExterno, entrarPortalInterno, sairPortalInterno, finalizarJogo
+  usarPortalExterno, entrarPortalInterno, finalizarJogo
 } from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
@@ -61,44 +61,30 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
 }
 
 function moverPatrulha(ini) {
-  if (!ini.patrulhaDestino) {
-    ini.estado = 'parado';
-    return;
-  }
+  if (!ini.patrulhaDestino) { ini.estado = 'parado'; return; }
 
   const vaiParaPatrulha = ini.fasePatrulha === 'ida';
-  const alvoX = vaiParaPatrulha
-    ? ini.patrulhaDestino.col * TILE
-    : ini.origemX;
-  const alvoY = vaiParaPatrulha
-    ? ini.patrulhaDestino.lin * TILE
-    : ini.origemY;
+  const alvoX = vaiParaPatrulha ? ini.patrulhaDestino.col * TILE : ini.origemX;
+  const alvoY = vaiParaPatrulha ? ini.patrulhaDestino.lin * TILE : ini.origemY;
 
   const diffX = alvoX - ini.x;
   const diffY = alvoY - ini.y;
   const dist = Math.hypot(diffX, diffY);
 
   if (dist < VELOCIDADE_PATRULHA * 2.5) {
-    if (vaiParaPatrulha) {
-      ini.fasePatrulha = 'volta';
-      ini.estado = 'patrulhando_volta';
-    } else {
-      ini.fasePatrulha = 'ida';
-      ini.estado = 'patrulhando_ida';
-    }
+    ini.fasePatrulha = vaiParaPatrulha ? 'volta' : 'ida';
+    ini.estado = vaiParaPatrulha ? 'patrulhando_volta' : 'patrulhando_ida';
     ini.stuckFrames = 0;
     return;
   }
 
   const oldX = ini.x, oldY = ini.y;
-
   let dx = 0, dy = 0;
   if (Math.abs(diffX) > Math.abs(diffY)) {
     dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
   } else {
     dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
   }
-
   moverInimigoPixel(ini, dx, dy);
 
   if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
@@ -113,21 +99,12 @@ function moverPatrulha(ini) {
     if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
       ini.stuckFrames = (ini.stuckFrames || 0) + 1;
       if (ini.stuckFrames > 90) {
-        if (vaiParaPatrulha) {
-          ini.fasePatrulha = 'volta';
-          ini.estado = 'patrulhando_volta';
-        } else {
-          ini.fasePatrulha = 'ida';
-          ini.estado = 'patrulhando_ida';
-        }
+        ini.fasePatrulha = vaiParaPatrulha ? 'volta' : 'ida';
+        ini.estado = vaiParaPatrulha ? 'patrulhando_volta' : 'patrulhando_ida';
         ini.stuckFrames = 0;
       }
-    } else {
-      ini.stuckFrames = 0;
-    }
-  } else {
-    ini.stuckFrames = 0;
-  }
+    } else { ini.stuckFrames = 0; }
+  } else { ini.stuckFrames = 0; }
 }
 
 function moverInimigos() {
@@ -190,13 +167,31 @@ function moverInimigos() {
 
       if (Math.abs(ini.x - oldX) < 0.5 && Math.abs(ini.y - oldY) < 0.5) {
         ini.stuckFrames = (ini.stuckFrames || 0) + 1;
-        if (ini.stuckFrames > 300) {
-          chegouNaOrigem(ini);
-        }
-      } else {
-        ini.stuckFrames = 0;
-      }
+        if (ini.stuckFrames > 300) chegouNaOrigem(ini);
+      } else { ini.stuckFrames = 0; }
       continue;
+    }
+  }
+}
+
+async function verificarInscricoes() {
+  if (estado.perguntaAberta || estado.desafioAberto) return;
+  if (!estado.metadados['INSCRICAO']) return;
+
+  const player = tileAtual();
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
+    const nl = player.lin + dl, nc = player.col + dc;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    const simb = estado.mapa[nl][nc];
+    if (simb === '*' || simb === '§') {
+      const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
+      if (!estado.inscricoesVistas.has(chave)) {
+        estado.inscricoesVistas.add(chave);
+        await mostrarFala(estado.metadados['INSCRICAO']);
+        return;
+      }
     }
   }
 }
@@ -208,6 +203,7 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
+  // 1. Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -218,9 +214,9 @@ async function verificarInimigos() {
     }
   }
 
+  // 2. NPC
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
-
     const iniCX = ini.x + TILE / 2;
     const iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
@@ -241,6 +237,7 @@ async function verificarInimigos() {
     }
   }
 
+  // 3. Minion: fala ao aproximar + começar perseguição
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion') continue;
     if (ini.estado === 'retornando') continue;
@@ -268,6 +265,7 @@ async function verificarInimigos() {
     }
   }
 
+  // 4. Desafio quando pixel-adjacente
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -278,22 +276,20 @@ async function verificarInimigos() {
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
 
     if (pixelDist < TILE * 1.1) {
-      await dispararDesafio(ini);
       ini.cooldownDesafio = performance.now() + 1500;
+      await dispararDesafio(ini);
       return;
     }
   }
 
+  // 5. Fuga
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
     if (bfs > ini.raio + 1) {
       resetarInimigoOrigem(ini);
-
       const distOrigem = Math.abs(ini.origemLin - player.lin) + Math.abs(ini.origemCol - player.col);
-      if (distOrigem <= ini.raio) {
-        moverJogadorForaRaio(ini);
-      }
+      if (distOrigem <= ini.raio) moverJogadorForaRaio(ini);
     }
   }
 }
@@ -379,8 +375,13 @@ function atualizar() {
       return;
     } else if (!estado.portalAtivo && PORTAIS_INTERNOS.includes(letra)) {
       const idBlocoAtual = estado.blocoAtual?.id || '';
-      if (idBlocoAtual === letra) sairPortalInterno(letra);
-      else entrarPortalInterno(letra);
+      if (idBlocoAtual === letra) {
+        // se o bloco atual tem ID igual à letra, é portal de saída (volta)
+        // mas aqui mantemos o comportamento: sempre entrar no próximo bloco com a letra
+        entrarPortalInterno(letra);
+      } else {
+        entrarPortalInterno(letra);
+      }
       estado.tileAnterior = { lin: tile.lin, col: tile.col };
       return;
     } else if (/[a-o]/.test(letra)
@@ -392,6 +393,7 @@ function atualizar() {
     }
   }
 
+  verificarInscricoes().catch(console.error);
   verificarInimigos().catch(console.error);
 
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
@@ -536,6 +538,7 @@ export async function iniciarJogoComSessao(pasta) {
   estado.pontosGlobais = 0;
   estado.pontuacao = 0;
   estado.inimigosDerrotados = new Set();
+  estado.inscricoesVistas = new Set();
 
   const totalReal = await contarFragmentosGlobais();
   if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
@@ -546,9 +549,7 @@ export async function iniciarJogoComSessao(pasta) {
   }
   estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
 
-  if (dadosJogo.falas) {
-    await mostrarFala(dadosJogo.falas);
-  }
+  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
 
   redimensionarCanvas();
   configurarInput(interagirComEnter);
