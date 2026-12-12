@@ -1,0 +1,66 @@
+ITEM:
+Qual dessas palavras é um substantivo Próprio?
+
+a - carro
+b - Ceará
+
+RESPOSTA:
+b
+
+===
+
+a - Rex
+b - cadeira
+
+RESPOSTA:
+a
+
+===
+
+a - Pedro
+b - deus
+
+RESPOSTA:
+a
+
+===
+
+a - Páscoa
+b - meia
+
+RESPOSTA:
+a
+
+===
+
+a - terra
+b - Petrobras 
+
+RESPOSTA:
+b
+
+===
+
+a - computador
+b - Natal
+
+RESPOSTA:
+b
+
+===
+
+a - amigo
+b - Terra
+
+RESPOSTA:
+b
+
+===
+
+a - Saturno
+b - sereia
+
+RESPOSTA:
+a
+
+===
