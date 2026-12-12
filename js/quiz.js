@@ -1,5 +1,5 @@
 // ============================================================
-// quiz.js — overlay de pergunta, mini-quiz, desafio e falas
+// quiz.js — pergunta, mini-quiz, desafio e falas
 // ============================================================
 
 import { estado, CHANCES_INICIAIS } from './estado.js';
@@ -66,6 +66,22 @@ function montarOverlay(pergunta, ehMini, batalha) {
     const lista = document.createElement('div');
     lista.className = 'quiz-alternativas';
 
+    let finalizado = false;
+    const finalizar = (acertou) => {
+      if (finalizado) return;
+      finalizado = true;
+      overlay.style.display = 'none';
+      estado.perguntaAberta = false;
+      estado.cooldownPergunta = performance.now() + 400;
+      resolve({ acertou });
+    };
+
+    // Timeout de segurança — 5 min
+    const timeoutSeg = setTimeout(() => {
+      console.warn('[overlay] timeout — forçando fechamento');
+      finalizar(false);
+    }, 300000);
+
     pergunta.alternativas.forEach((alt, idx) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-btn';
@@ -95,10 +111,8 @@ function montarOverlay(pergunta, ehMini, batalha) {
         card.appendChild(fb);
 
         setTimeout(() => {
-          overlay.style.display = 'none';
-          estado.perguntaAberta = false;
-          estado.cooldownPergunta = performance.now() + 400;
-          resolve({ acertou });
+          clearTimeout(timeoutSeg);
+          finalizar(acertou);
         }, acertou ? 1200 : 2400);
       });
       lista.appendChild(btn);
@@ -170,6 +184,11 @@ export async function dispararMiniQuiz() {
   const perguntas = await carregarMiniQuizArquivo(escolhido.id);
   if (!perguntas || perguntas.length === 0) return;
 
+  // Pre-fala (personagem surpresa) — se o arquivo declarar FALA:
+  if (perguntas.fala) {
+    await mostrarFala(perguntas.fala);
+  }
+
   const pergunta = sortearPergunta(`miniquiz_${escolhido.id}`, perguntas);
   const { acertou } = await montarOverlay(pergunta, true);
 
@@ -188,98 +207,140 @@ export async function dispararDesafio(inimigo) {
   if (estado.desafioAberto) return;
   estado.desafioAberto = true;
 
-  inimigo.hp = inimigo.hpMax;
+  try {
+    inimigo.hp = inimigo.hpMax;
 
-  const id = inimigo.tipo === 'chefe' ? 'chefe' : inimigo.simbolo;
-  const perguntas = await carregarMiniQuizArquivo(id);
+    const id = inimigo.tipo === 'chefe' ? 'chefe' : inimigo.simbolo;
+    const perguntas = await carregarMiniQuizArquivo(id);
 
-  if (!perguntas || perguntas.length === 0) {
-    console.warn(`Desafio ${id}: sem perguntas em miniquiz/${id}.txt`);
-    estado.desafioAberto = false;
-    return;
-  }
-
-  let hpInimigo = inimigo.hp;
-  let chances = CHANCES_INICIAIS;
-  estado.chancesDesafio = chances;
-
-  const nomeInimigo = inimigo.tipo === 'chefe' ? 'CHEFE' : `MINION ${inimigo.simbolo}`;
-
-  while (hpInimigo > 0 && chances > 0) {
-    const pergunta = sortearPergunta(`desafio_${id}`, perguntas);
-    const { acertou } = await montarOverlay(pergunta, false, {
-      nome: nomeInimigo,
-      hp: hpInimigo,
-      hpMax: inimigo.hpMax,
-      chances: chances,
-      chancesMax: CHANCES_INICIAIS,
-    });
-
-    if (acertou) {
-      hpInimigo--;
-      inimigo.hp = hpInimigo;
-    } else {
-      chances--;
-      estado.chancesDesafio = chances;
+    if (!perguntas || perguntas.length === 0) {
+      console.warn(`Desafio ${id}: sem perguntas em miniquiz/${id}.txt`);
+      return;
     }
+
+    let hpInimigo = inimigo.hp;
+    let chances = CHANCES_INICIAIS;
+    estado.chancesDesafio = chances;
+
+    const nomeInimigo = inimigo.tipo === 'chefe' ? 'CHEFE' : `MINION ${inimigo.simbolo}`;
+
+    while (hpInimigo > 0 && chances > 0) {
+      const pergunta = sortearPergunta(`desafio_${id}`, perguntas);
+      const { acertou } = await montarOverlay(pergunta, false, {
+        nome: nomeInimigo,
+        hp: hpInimigo,
+        hpMax: inimigo.hpMax,
+        chances: chances,
+        chancesMax: CHANCES_INICIAIS,
+      });
+
+      if (acertou) {
+        hpInimigo--;
+        inimigo.hp = hpInimigo;
+      } else {
+        chances--;
+        estado.chancesDesafio = chances;
+      }
+    }
+
+    if (hpInimigo <= 0) {
+      estado.pontuacao += inimigo.pontos;
+      removerInimigo(inimigo);
+    } else {
+      estado.pontuacao -= inimigo.pontos;
+      estado.vida = Math.max(0, estado.vida - 1);
+      resetarInimigoOrigem(inimigo);
+      moverJogadorForaRaio(inimigo);
+    }
+
+    salvarSave();
+  } finally {
+    estado.desafioAberto = false;
   }
-
-  estado.desafioAberto = false;
-
-  if (hpInimigo <= 0) {
-    estado.pontuacao += inimigo.pontos;
-    removerInimigo(inimigo);
-  } else {
-    estado.pontuacao -= inimigo.pontos;
-    estado.vida = Math.max(0, estado.vida - 1);
-    resetarInimigoOrigem(inimigo);
-    moverJogadorForaRaio(inimigo);
-  }
-
-  salvarSave();
 }
 
+// ------------------------------------------------------------
+// Fala com nome + múltiplos turnos (Enter para avançar)
+// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
+    const linhas = texto.split('\n')
+      .map(l => l.trim())
+      .filter(l => l.length > 0);
+
+    if (linhas.length === 0) { resolve(); return; }
+
     estado.perguntaAberta = true;
     const overlay = document.getElementById('quiz');
-    overlay.innerHTML = '';
+    let turnoAtual = 0;
 
-    const card = document.createElement('div');
-    card.className = 'quiz-card';
+    const mostrarTurno = () => {
+      overlay.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'quiz-card';
 
-    const txt = document.createElement('div');
-    txt.className = 'quiz-titulo';
-    txt.textContent = texto;
-    card.appendChild(txt);
+      const linha = linhas[turnoAtual];
 
-    const btn = document.createElement('button');
-    btn.className = 'quiz-btn';
-    btn.textContent = 'Continuar [ENTER]';
-    btn.style.textAlign = 'center';
-
-    let fechado = false;
-    const fechar = () => {
-      if (fechado) return;
-      fechado = true;
-      overlay.style.display = 'none';
-      estado.perguntaAberta = false;
-      estado.cooldownPergunta = performance.now() + 400;
-      window.removeEventListener('keydown', onKey);
-      resolve();
-    };
-
-    const onKey = e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        fechar();
+      // Tenta extrair "Nome - texto"
+      const m = linha.match(/^([^\-–—:]{1,40}?)\s*[-–—]\s*(.+)$/);
+      let nome = null;
+      let textoLinha = linha;
+      if (m) {
+        nome = m[1].trim();
+        textoLinha = m[2].trim();
       }
-    };
-    window.addEventListener('keydown', onKey);
 
-    btn.addEventListener('click', fechar);
-    card.appendChild(btn);
-    overlay.appendChild(card);
-    overlay.style.display = 'flex';
+      if (nome) {
+        const nomeEl = document.createElement('div');
+        nomeEl.className = 'quiz-fala-nome';
+        nomeEl.textContent = nome;
+        card.appendChild(nomeEl);
+      }
+
+      const txt = document.createElement('div');
+      txt.className = 'quiz-titulo';
+      txt.textContent = textoLinha;
+      card.appendChild(txt);
+
+      const isUltimo = turnoAtual >= linhas.length - 1;
+      const btn = document.createElement('button');
+      btn.className = 'quiz-btn';
+      btn.style.textAlign = 'center';
+      btn.textContent = isUltimo
+        ? 'Fechar [ENTER]'
+        : `Continuar [ENTER] (${turnoAtual + 1}/${linhas.length})`;
+
+      let avancou = false;
+      const avancar = () => {
+        if (avancou) return;
+        avancou = true;
+        window.removeEventListener('keydown', onKey);
+
+        if (isUltimo) {
+          overlay.style.display = 'none';
+          estado.perguntaAberta = false;
+          estado.cooldownPergunta = performance.now() + 400;
+          resolve();
+        } else {
+          turnoAtual++;
+          mostrarTurno();
+        }
+      };
+
+      const onKey = e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          avancar();
+        }
+      };
+      window.addEventListener('keydown', onKey);
+
+      btn.addEventListener('click', avancar);
+      card.appendChild(btn);
+      overlay.appendChild(card);
+      overlay.style.display = 'flex';
+    };
+
+    mostrarTurno();
   });
 }
