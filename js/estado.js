@@ -75,6 +75,7 @@ export const estado = {
   perseguindo: null,
   pontosPatrulha: [],
   inimigosDerrotados: new Set(),
+  inscricoesVistas: new Set(),
 
   pontosLocais: {},
   metaLocal: 0,
@@ -116,6 +117,7 @@ export function reiniciarVida() {
   estado.perseguindo = null;
   estado.perguntasUsadas = {};
   estado.inimigosDerrotados = new Set();
+  estado.inscricoesVistas = new Set();
   estado.tempoInicio = Date.now();
   estado.criadoEm = Date.now();
   estado.concluido = false;
