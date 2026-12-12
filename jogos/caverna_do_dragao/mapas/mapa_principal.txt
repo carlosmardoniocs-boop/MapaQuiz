@@ -1,19 +1,29 @@
         ###
-#########A#
-#.........#
-#.#########
-#...,#....#
-#....#....#
-#@...§.#..#
-#....#....#
-#...1#....#
-###########
+       ##.##
+      ##...##
+      #.....#
+      ##...##
+       #...#
+      ##...#
+    ###...##
+   ##...###
+  ##..###
+ ##....##
+##,....1#########
+#........§......##
+#........###.....##
+##......## ##.....#
+ ##....##   ##....#
+  ##@.##     ##..##
+   ####       ####
 
 TÍTULO:
 Câmara do Despertar
 
 INTRO:
 Você desperta em uma sala circular. Há uma porta enorme com três encaixes. Ao lado, uma inscrição antiga.
+
+INSCRIÇÃO:
 Três partes formam o caminho. Três escolhas revelarão o destino. Somente aquele que compreender poderá partir.
 
 PORTAIS:
