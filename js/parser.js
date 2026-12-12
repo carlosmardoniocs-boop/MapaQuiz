@@ -35,7 +35,7 @@ export function parseMetadados(texto) {
   };
 
   for (const linha of linhas) {
-    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/i);
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/);
     if (m) {
       flush();
       chaveAtual = m[1].toUpperCase();
@@ -70,14 +70,6 @@ export async function carregarDadosJogo(pasta) {
 
 // ------------------------------------------------------------
 // MAPA
-// Regras:
-//   - Linhas não-vazias antes do primeiro PALAVRA: são mapa
-//   - Espaços e tabs são PRESERVADOS como ' ' (vazio, invisível, impassável)
-//     → preserva o formato de pirâmide / corredor
-//   - Pad com ' ' até a largura máxima
-//   - Metadados: chave UPPERCASE seguida de ':' (sem /i, para não confundir
-//     nomes como "Goblin:" no meio de texto)
-//   - Chaves duplicadas são concatenadas (dois 7: viram uma fala só)
 // ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
@@ -101,7 +93,6 @@ export function parseMapa(texto) {
   };
 
   for (const linha of linhas) {
-    // Metadado: PALAVRA: — só letras/dígitos/& no INÍCIO da linha (sem /i)
     const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/);
     if (m) {
       emMetadados = true;
@@ -110,38 +101,21 @@ export function parseMapa(texto) {
       if (m[2].trim()) bufferMetadado.push(m[2]);
       continue;
     }
-
     if (linha.trim() === '') continue;
-
     if (emMetadados) {
       if (chaveAtual !== null) bufferMetadado.push(linha);
       continue;
     }
-
-    // Linha de mapa: preserva espaços como ' '
     mapa.push(linha.split(''));
   }
   flush();
 
-  // Pad com ' ' até a largura máxima
   const larguraMax = mapa.reduce((max, l) => Math.max(max, l.length), 0);
   for (const linha of mapa) {
     while (linha.length < larguraMax) linha.push(' ');
   }
 
   const id = (metadados['ID'] || metadados['TÍTULO'] || '?').trim();
-
-  // Diagnóstico: procura portal A
-  let temA = false;
-  for (const linha of mapa) {
-    for (const c of linha) {
-      if (c === 'A') { temA = true; break; }
-    }
-    if (temA) break;
-  }
-  if (!temA) {
-    console.warn(`[parser] Mapa "${id}" não tem portal A no grid`);
-  }
 
   return {
     linhas: mapa,
@@ -156,7 +130,7 @@ export function parseMapa(texto) {
 export function dividirBlocos(texto) {
   return texto
     .split(/^===\s*$/m)
-    .map(b => b.replace(/^[\r\n]+|[\r\n]+$/g, ''))  // só remove quebras de linha
+    .map(b => b.replace(/^[\r\n]+|[\r\n]+$/g, ''))
     .filter(b => b.length > 0);
 }
 
@@ -208,10 +182,41 @@ export async function contarFragmentosGlobais() {
 }
 
 // ------------------------------------------------------------
-// PERGUNTA
+// PERGUNTA — captura FALA: do início do arquivo (para miniquiz)
 // ------------------------------------------------------------
+function extrairFalaTopo(texto) {
+  const linhas = texto.split('\n');
+  let emFala = false;
+  let falaLinhas = [];
+  const corpo = [];
+
+  for (const linha of linhas) {
+    if (/^FALA:\s*$/i.test(linha.trim())) {
+      emFala = true;
+      continue;
+    }
+    if (emFala) {
+      // Se encontrar outro metadado do tipo X: no início, para
+      if (/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]+\s*:/.test(linha.trim())) {
+        emFala = false;
+        corpo.push(linha);
+        continue;
+      }
+      falaLinhas.push(linha);
+      continue;
+    }
+    corpo.push(linha);
+  }
+
+  return {
+    fala: falaLinhas.join('\n').trim(),
+    corpo: corpo.join('\n'),
+  };
+}
+
 export function parsePergunta(texto) {
-  const blocos = dividirBlocos(texto);
+  const { fala, corpo } = extrairFalaTopo(texto);
+  const blocos = dividirBlocos(corpo);
   const perguntas = [];
 
   let textoBaseAnterior = '';
@@ -288,6 +293,7 @@ export function parsePergunta(texto) {
     });
   }
 
+  perguntas.fala = fala;
   return perguntas;
 }
 
@@ -309,7 +315,7 @@ export async function carregarPerguntasLetra(letra) {
 }
 
 // ------------------------------------------------------------
-// MINI-QUIZ
+// MINI-QUIZ / DESAFIO
 // ------------------------------------------------------------
 let listaMiniQuizCache = null;
 
@@ -336,7 +342,7 @@ export async function carregarMiniQuizArquivo(id) {
     const r = await fetch(url);
     if (!r.ok) return null;
     const texto = await r.text();
-    const perguntas = parsePergunta(texto);
+    const perguntas = parsePergunta(texto);   // tem .fala anexado
     estado.cachePerguntas[chave] = perguntas;
     return perguntas;
   } catch (e) {
