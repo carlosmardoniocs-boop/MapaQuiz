@@ -22,6 +22,10 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
+// ------------------------------------------------------------
+// Colisão do JOGADOR — bloqueia paredes, barreiras, seres,
+// NPCs, minions, chefe e ESPAÇOS (void)
+// ------------------------------------------------------------
 export function colideComParede(px, py) {
   const cantos = [
     [px, py], [px + TILE - 1, py],
@@ -34,14 +38,12 @@ export function colideComParede(px, py) {
     if (col < 0 || col >= estado.mapa[lin].length) return true;
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':') return true;
+    if (b === ' ' || b === '\t') return true;   // void bloqueia
     if (NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE) return true;
   }
   return false;
 }
 
-// ------------------------------------------------------------
-// Chão passável para entidades: '.' ou ','
-// ------------------------------------------------------------
 function ehChaoEntidade(b) {
   return b === '.' || b === SIMB.PATRULHA;
 }
@@ -136,9 +138,6 @@ export function escolherSpawnAdjacente(simbolo) {
   return melhor;
 }
 
-// ------------------------------------------------------------
-// BFS: caminho mais curto — aceita '.' e ','
-// ------------------------------------------------------------
 export function calcularCaminho(iniLin, iniCol, targetLin, targetCol, evitarJogador = true) {
   if (iniLin === targetLin && iniCol === targetCol) return [];
 
@@ -216,9 +215,6 @@ export function acharPatrulhaMaisProxima(iniLin, iniCol) {
   return null;
 }
 
-// ------------------------------------------------------------
-// Deriva pontos de patrulha do grid (mantém ',' no grid)
-// ------------------------------------------------------------
 function derivarPontosPatrulha() {
   estado.pontosPatrulha = [];
   for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -304,7 +300,7 @@ export function aplicarMapa(mapaObj) {
         waypointIdx: 0,
         fasePatrulha: 'ida',
         missao: null,
-        chaoOriginal: '.',   // guarda o chão original para restaurar ao sair
+        chaoOriginal: '.',
       });
     }
   }
@@ -351,19 +347,14 @@ export function moverInimigoPixel(ini, dx, dy) {
   sincronizarGrid(ini);
 }
 
-// ------------------------------------------------------------
-// Sincroniza grid, guardando o chão original para restaurar
-// ------------------------------------------------------------
 function sincronizarGrid(ini) {
   const novaLin = Math.floor((ini.y + TILE / 2) / TILE);
   const novaCol = Math.floor((ini.x + TILE / 2) / TILE);
   if (novaLin === ini.lin && novaCol === ini.col) return;
 
-  // Sai do tile antigo: restaura o chão original
   if (estado.mapa[ini.lin]?.[ini.col] === ini.simbolo) {
     estado.mapa[ini.lin][ini.col] = ini.chaoOriginal || '.';
   }
-  // Entra no novo: guarda o chão e coloca o símbolo
   const alvo = estado.mapa[novaLin]?.[novaCol];
   if (alvo !== undefined) {
     ini.chaoOriginal = alvo;
