@@ -1,5 +1,5 @@
 ITEM:
-Qual dessas palavras é um substantivo primitivo?
+Qual dessas palavras é um substantivo concreto?
 
 a - carro
 b - amizade
@@ -10,10 +10,10 @@ a
 ===
 
 a - pedreiro
-b - cadeira
+b - alegria
 
 RESPOSTA:
-b
+a
 
 ===
 
@@ -26,7 +26,7 @@ b
 ===
 
 a - pedra
-b - planalto
+b - amor
 
 RESPOSTA:
 a
@@ -41,7 +41,7 @@ a
 
 ===
 
-a - jardineiro
+a - união
 b - mar
 
 RESPOSTA:
@@ -50,7 +50,7 @@ b
 ===
 
 a - jardim
-b - fogão
+b - felicidade
 
 RESPOSTA:
 a
@@ -58,7 +58,7 @@ a
 ===
 
 a - dente
-b - maré
+b - lucidez 
 
 RESPOSTA:
 a
