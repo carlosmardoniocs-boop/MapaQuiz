@@ -1,32 +1,32 @@
 ITEM:
-Qual dessas palavras é um substantivo abstrato?
+Qual dessas palavras é um substantivo primitivo?
 
 a - carro
-b - vida
+b - amizade
+
+RESPOSTA:
+a
+
+===
+
+a - pedreiro
+b - cadeira
 
 RESPOSTA:
 b
 
 ===
 
-a - amor
-b - cadeira
-
-RESPOSTA:
-a
-
-===
-
 a - beleza
-b - deus
+b - rua
 
 RESPOSTA:
-a
+b
 
 ===
 
-a - carinho
-b - meia
+a - pedra
+b - planalto
 
 RESPOSTA:
 a
@@ -34,31 +34,31 @@ a
 ===
 
 a - terra
-b - sono
+b - sonolento
+
+RESPOSTA:
+a
+
+===
+
+a - jardineiro
+b - mar
 
 RESPOSTA:
 b
 
 ===
 
-a - computador
-b - atenção
+a - jardim
+b - fogão
 
 RESPOSTA:
-b
+a
 
 ===
 
-a - amigo
-b - vitória
-
-RESPOSTA:
-b
-
-===
-
-a - cansaço
-b - sereia
+a - dente
+b - maré
 
 RESPOSTA:
 a
