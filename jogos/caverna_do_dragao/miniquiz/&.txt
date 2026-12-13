@@ -1,0 +1,98 @@
+ITEM:
+Qual é o coletivo de lobos?
+
+a - alcateia
+b - bando
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de camelôs?
+
+a - boiada
+b - cáfila
+
+RESPOSTA:
+b
+
+===
+
+ITEM:
+Qual é o coletivo de peixes?
+
+a - cardume
+b - colmeia 
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de animais de grande porte?
+
+a - manada
+b - matilha
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de filhotes?
+
+a - ninhada 
+b - rebanho
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de mulas?
+
+a - revoada 
+b - tropa
+
+RESPOSTA:
+b
+
+===
+
+ITEM:
+Qual é o coletivo de atores?
+
+a - elenco
+b - juri
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de escritores?
+
+a - plateia
+b - plêiade 
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Qual é o coletivo de aeronautas?
+
+a - quadrilha
+b - tripulação
+
+RESPOSTA:
+b
+
+===
