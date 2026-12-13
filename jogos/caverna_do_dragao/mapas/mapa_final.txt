@@ -1,10 +1,30 @@
-#######
-#....T#
-#.....#
-#C....#
-#...&.#
-#.....#
-#######
+  ##  #####  ##
+#######.T.#######
+#....#..&..#....#
+#...............#
+#..##.......##..#
+#..##.......##..#
+#...............#
+#...,.......0...#
+#..##.......##..#
+#..##.......##..#
+#...............#
+#...,.......9...#
+#..##.......##..#
+#..##.......##..#
+#...............#
+#...,.......8...#
+#..##.......##..#
+#..##.......##..#
+#...............#
+#...,.......7...#
+#..##.......##..#
+#..##.......##..#
+#...............#
+#...............#
+####.........####
+   ####.C.####
+      #####
 
 TÍTULO:
 Santuário do Último Guardião
@@ -16,19 +36,19 @@ O Guardião do Abismo aguarda.
 PORTAIS:
 C = mapa_B
 
-&:
+7:
 Guardião - Então você conseguiu chegar até aqui.
+
+8:
 Guardião - Os fragmentos não são sua salvação. São a chave da minha derrota.
+
+9:
 Guardião - Durante séculos, protegi este mundo daquilo que existe atrás daquela porta.
-Guardião - Você ainda pode partir. Abandone a chave e esqueça este lugar.
 
-T:
-Ir para Câmara Secreta 
+0:
+Espectro - Você ainda pode partir. Abandone a chave e esqueça este lugar.
 
-===
-
-#######
-#.....#
-#.....#
-#.....#
-#######
+&:
+Guardião - Não entende? Eu não estou tentando impedir sua liberdade. 
+Estou tentando impedir a destruição de tudo!
+Aquele que você procura libertar não é um prisioneiro inocente!
