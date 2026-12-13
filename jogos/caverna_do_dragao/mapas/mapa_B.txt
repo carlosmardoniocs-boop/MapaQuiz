@@ -3,12 +3,12 @@
      ##...##
     ##.....##
    ##...#...##
-  ##5..#.#...##
+  ##5..#S#...##
 ###...#...#...##
-#B...#!.$..9...#
+#B...#R...C#...#
 ###...#...#...##
   ##,..#.#...##
-   ##...#...##
+   ##...9...##
     ##.....##
      ##...##
       ##.##
@@ -22,6 +22,7 @@ Uma torre subterrânea sustentada por correntes gigantescas. No centro, sobre um
 
 PORTAIS:
 B = mapa_A
+C = msma_C
 
 5:
 Sir Aldric - Afaste-se do pedestal! Você não compreende o perigo.
@@ -30,4 +31,46 @@ Sir Aldric - Se levar essa peça, estará mais perto da saída. Mas também esta
 
 9:
 Golem - PROTEGER... FRAGMENTO... PROTEGER...
+
+===
+
+######################
+#....8............#.R#
+#.#.#.#.#.#.#..#..#..#
+#.#+#.#.#.#.#..#..##.#
+#.#.#.#.#.#.#.....1..#
+#,.............#.....#
+#.###.###.###..#..#..#
+#.............6...#..#
+#......6..........#..#
+#.###.###.###..#..#..#
+#..,........+..#....,#
+#.#.#.#.#.#.#........#
+#+#.#.#.#.#.#..#..##:#
+#.#.#.#.#.#.#..#..#..#
+#......8..........#.$#
+######################
+
+TÍTULO:
+Biblioteca dos Condenados
+
+INTRO:
+Uma biblioteca antiga. Livros e pergaminhos registram a história da masmorra.
+
+1: 
+Eron - Agora me lembro! Eu já estive aqui antes!
+Eron - Nós não fomos os primeiros a procurar a saída.
+
+6:
+Nym - A masmorra não é uma prisão para vocês. É uma prisão para algo muito mais antigo.
+
+6:
+Nym - Os três fragmentos mantêm o selo enfraquecido, mas ainda ativo. 
+Nym - Reuni-los poderá romper o encantamento.
+
+8: 
+Esqueleto - O guardião... não deve ser derrotado...
+
+
+
 
