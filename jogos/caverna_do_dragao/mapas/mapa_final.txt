@@ -37,18 +37,18 @@ PORTAIS:
 C = mapa_B
 
 7:
-Guardião - Então você conseguiu chegar até aqui.
+Goblin - Então você conseguiu chegar até aqui.
 
 8:
-Guardião - Os fragmentos não são sua salvação. São a chave da minha derrota.
+Esqueleto - Os fragmentos não são sua salvação. São a chave da minha derrota.
 
 9:
-Guardião - Durante séculos, protegi este mundo daquilo que existe atrás daquela porta.
+Golem - Durante séculos, protegi este mundo daquilo que existe atrás daquela porta.
 
 0:
 Espectro - Você ainda pode partir. Abandone a chave e esqueça este lugar.
 
 &:
 Guardião - Não entende? Eu não estou tentando impedir sua liberdade. 
-Estou tentando impedir a destruição de tudo!
-Aquele que você procura libertar não é um prisioneiro inocente!
+Guardião - Estou tentando impedir a destruição de tudo!
+Guardião - Aquele que você procura libertar não é um prisioneiro inocente!
