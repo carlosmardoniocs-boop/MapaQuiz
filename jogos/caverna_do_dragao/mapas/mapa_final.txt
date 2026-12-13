@@ -1,0 +1,20 @@
+#######
+#.....#
+#.....#
+#C....#
+#...&.#
+#.....#
+#######
+
+INTRO: 
+Um enorme salão subterrâneo. No centro, um trono de pedra. 
+O Guardião do Abismo aguarda.
+
+PORTAIS:
+C = mapa_B
+
+&:
+Guardião - Então você conseguiu chegar até aqui.
+Guardião - Os fragmentos não são sua salvação. São a chave da minha derrota.
+Guardião - Durante séculos, protegi este mundo daquilo que existe atrás daquela porta.
+Guardião - Você ainda pode partir. Abandone a chave e esqueça este lugar.
