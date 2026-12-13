@@ -22,7 +22,7 @@ Uma torre subterrânea sustentada por correntes gigantescas. No centro, sobre um
 
 PORTAIS:
 B = mapa_A
-C = msma_C
+C = msma_final
 
 5:
 Sir Aldric - Afaste-se do pedestal! Você não compreende o perigo.
