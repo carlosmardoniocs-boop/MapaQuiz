@@ -32,6 +32,12 @@ Sir Aldric - Se levar essa peça, estará mais perto da saída. Mas também esta
 9:
 Golem - PROTEGER... FRAGMENTO... PROTEGER...
 
+R:
+Ir para Biblioteca dos Condenados
+
+S:
+Ir para Lago das Sombras
+
 ===
 
 ######################
@@ -71,6 +77,44 @@ Nym - Reuni-los poderá romper o encantamento.
 8: 
 Esqueleto - O guardião... não deve ser derrotado...
 
+R:
+Voltar psra torre das Correntes
 
+===
 
+#################
+#..........0....#
+#.............$.#
+#......###......#
+#....#######....#
+#...#########...#
+#...##########..#
+#..###########.,#
+#..###########..#
+#..###########..#
+#...######....,.#
+#...#####.......#
+#....#####.4..###
+#..6...####..##S#
+#............#..#
+#...............#
+#################
 
+TÍTULO:
+Lago das Sombras
+
+INTRO:
+Um lago subterrâneo de águas escuras. Uma ponte de pedra conduz até uma pequena ilha onde está o segundo fragmento.
+
+4:
+Mercador - A verdade é uma mercadoria curiosa. 
+Mercador - Quanto mais se paga por ela, menos se deseja possuí-la.
+
+0:
+Espectro - O selo está enfraquecendo... O mestre está despertando...
+
+6: 
+Nym - Não se assuste com o que verá. Nem toda escuridão é maldade.
+
+S:
+Volta para Torre das Correntes
