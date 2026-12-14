@@ -1,3 +1,7 @@
+FALA:
+Goblin - Andando por aqui?
+Goblin - Deve estar perdido.
+
 ITEM:
 Que polígono tem três lados?
 
