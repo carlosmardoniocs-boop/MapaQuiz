@@ -472,4 +472,60 @@ export async function iniciarJogoComSessao(pasta) {
         falaPropria: ini.falaPropria || '',
       }));
       for (const ini of estado.inimigos) {
-        if (ehChaoEntidade(estado.mapa[ini.lin]?
+        if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
+          ini.chaoOriginal = estado.mapa[ini.lin][ini.col];
+          estado.mapa[ini.lin][ini.col] = ini.simbolo;
+        }
+      }
+      atualizarBarreirasGlobais();
+      esconderLoading();
+      if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
+    } catch (e) {
+      console.error('Erro ao retomar save:', e);
+      mostrarErro('Erro ao retomar: ' + e.message);
+    }
+    return;
+  }
+
+  reiniciarVida();
+  estado.respondidas = new Set();
+  estado.respondidasPorLetra = {};
+  estado.miniquizRespondidas = new Set();
+  estado.perguntasUsadas = {};
+  estado.pontosLocais = {}; estado.pontosRegionais = {}; estado.metasRegionais = {};
+  estado.pontosGlobais = 0; estado.pontuacao = 0;
+  estado.inimigosDerrotados = new Set();
+  estado.inscricoesVistas = new Set();
+  estado.portaisFalados = new Set();
+
+  const totalReal = await contarFragmentosGlobais();
+  if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
+    console.warn(`[aviso] dados.txt declara PONTOS: ${dadosJogo.pontos}, mas os mapas têm ${totalReal} $. Usando ${totalReal}.`);
+  }
+  estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
+
+  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
+  redimensionarCanvas();
+  configurarInput(interagirComEnter, togglePause);
+  window.addEventListener('resize', redimensionarCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
+
+  try {
+    const pack = await carregarMapaArquivo('mapa_principal');
+    aplicarMapa(pack.principal);
+    estado.nomeMapaArquivo = 'mapa_principal';
+    estado.nomeMapa = pack.principal.titulo;
+    const spawn = encontrarArroba();
+    if (spawn) { estado.personagem.x = spawn.col * TILE; estado.personagem.y = spawn.lin * TILE; }
+    estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
+    atualizarBarreirasGlobais();
+    esconderLoading();
+    if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
+    salvarSave();
+  } catch (e) {
+    console.error(e);
+    mostrarErro(e.message);
+  }
+}
+
+telaInicial();
