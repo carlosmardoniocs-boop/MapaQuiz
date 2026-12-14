@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais externos (PORTAIS:) e internos (busca por letra)
+// transicao.js — portais + toast de diagnóstico
 // ============================================================
 
 import {
@@ -13,7 +13,61 @@ import {
 import { salvarSave } from './save.js';
 
 // ------------------------------------------------------------
-// Transição com fade + snapshot
+// TOAST — notificação flutuante (auto-injeta CSS)
+// ------------------------------------------------------------
+let _toast = null;
+let _toastTimer = null;
+let _toastStyleInjected = false;
+
+export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
+  if (!_toastStyleInjected) {
+    _toastStyleInjected = true;
+    const style = document.createElement('style');
+    style.textContent = `
+      .game-toast {
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 12px 20px;
+        border-radius: 8px;
+        color: #fff;
+        font-weight: bold;
+        font-size: 14px;
+        z-index: 9999;
+        max-width: 90vw;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        display: none;
+        pointer-events: none;
+        text-align: center;
+        word-wrap: break-word;
+        line-height: 1.4;
+      }
+      .game-toast.erro { background: #c00; }
+      .game-toast.info { background: #06a; }
+      .game-toast.ok { background: #080; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  if (!_toast) {
+    _toast = document.createElement('div');
+    _toast.className = 'game-toast';
+    document.body.appendChild(_toast);
+  }
+
+  _toast.textContent = msg;
+  _toast.className = 'game-toast ' + tipo;
+  _toast.style.display = 'block';
+
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => {
+    if (_toast) _toast.style.display = 'none';
+  }, duracaoMs);
+}
+
+// ------------------------------------------------------------
+// Transição com fade + snapshot + toast em caso de erro
 // ------------------------------------------------------------
 export async function transicionar(fn) {
   if (estado.emTransicao) return false;
@@ -39,7 +93,8 @@ export async function transicionar(fn) {
     await fn();
     sucesso = true;
   } catch (e) {
-    console.error(e);
+    console.error('[transicao] erro:', e);
+    mostrarToast('⚠ ' + (e.message || String(e)), 'erro', 8000);
     estado.mapa = snapshot.mapa;
     estado.metadados = snapshot.metadados;
     estado.metaLocal = snapshot.metaLocal;
@@ -78,7 +133,6 @@ function spawnSeguro(letra) {
 
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
 
-  // Raio 1
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl;
     const nc = posPortal.col + dc;
@@ -86,7 +140,6 @@ function spawnSeguro(letra) {
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') return { lin: nl, col: nc };
   }
-  // Raio 2
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl * 2;
     const nc = posPortal.col + dc * 2;
@@ -98,7 +151,6 @@ function spawnSeguro(letra) {
       if (estado.mapa[mi]?.[mj] === '.') return { lin: nl, col: nc };
     }
   }
-  // Raio 3
   for (const [dl, dc] of dirs) {
     const nl = posPortal.lin + dl * 3;
     const nc = posPortal.col + dc * 3;
@@ -146,19 +198,23 @@ function moverParaForaDePortal(rx, ry) {
 }
 
 // ------------------------------------------------------------
-// PORTAL EXTERNO — PORTAIS: no mapa declara o destino
+// PORTAIS: metadado declara destino
 // ------------------------------------------------------------
 export function destinoDoPortal(letra) {
-  const portais = estado.metadados['PORTAIS'] || '';
+  const m = estado.metadados;
+  const portais = m['PORTAIS'] || m['Portais'] || m['portais'] || '';
   for (const l of portais.split('\n')) {
-    const m = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
-    if (m && m[1].toUpperCase() === letra.toUpperCase()) {
-      return m[2].trim();
+    const mm = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
+    if (mm && mm[1].toUpperCase() === letra.toUpperCase()) {
+      return mm[2].trim();
     }
   }
   return null;
 }
 
+// ------------------------------------------------------------
+// Retornar (pop da pilha)
+// ------------------------------------------------------------
 async function retornarViaPortal() {
   const retorno = estado.pilhaRetorno.length > 0
     ? estado.pilhaRetorno.pop()
@@ -166,16 +222,9 @@ async function retornarViaPortal() {
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
-
-    let bloco = pack.principal;
-    if (retorno.tituloBloco) {
-      for (const b of pack.todos) {
-        if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
-      }
-    } else if (retorno.idBloco) {
-      bloco = pack.porId[retorno.idBloco] || pack.principal;
-    }
-
+    const bloco = retorno.idBloco
+      ? (pack.porId[retorno.idBloco] || pack.principal)
+      : pack.principal;
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
@@ -197,13 +246,15 @@ async function retornarViaPortal() {
   });
 }
 
+// ------------------------------------------------------------
+// Entrar em novo mapa (push na pilha)
+// ------------------------------------------------------------
 async function entrarNoMapa(destino, letra) {
   const origem = {
     mapa: estado.nomeMapaArquivo,
     x: estado.personagem.x,
     y: estado.personagem.y,
     letra,
-    tituloBloco: estado.blocoAtual?.titulo || null,
   };
 
   await transicionar(async () => {
@@ -215,7 +266,7 @@ async function entrarNoMapa(destino, letra) {
 
     let spawn = spawnSeguro(letra);
     if (!spawn) spawn = primeiroChaoLivre();
-    if (!spawn) throw new Error(`Portal ${letra}: mapa "${destino}" sem chão livre`);
+    if (!spawn) throw new Error(`Mapa "${destino}" sem chão livre`);
 
     estado.personagem.x = spawn.col * TILE;
     estado.personagem.y = spawn.lin * TILE;
@@ -225,9 +276,17 @@ async function entrarNoMapa(destino, letra) {
   });
 }
 
+// ------------------------------------------------------------
+// PORTAL EXTERNO — decide entre entrar ou retornar
+// ------------------------------------------------------------
 export async function usarPortalExterno(letra) {
   const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
+
+  // Toast informativo (aparece rápido por 1.5s)
+  const alvo = declarado || `mapa_${letra}`;
+  const acao = (topo && topo.mapa === declarado) ? 'retornar para' : 'ir para';
+  mostrarToast(`🚪 ${letra} → ${acao} ${alvo}`, 'info', 2000);
 
   let ehRetorno = false;
 
@@ -246,8 +305,7 @@ export async function usarPortalExterno(letra) {
 }
 
 // ------------------------------------------------------------
-// PORTAL INTERNO — busca bloco do mesmo arquivo cujo mapa tenha a letra
-// (diferente do bloco atual)
+// PORTAL INTERNO
 // ------------------------------------------------------------
 function blocoTemLetra(bloco, letra) {
   for (const linha of bloco.linhas) {
@@ -265,7 +323,6 @@ export async function entrarPortalInterno(letra) {
     return;
   }
 
-  // 1. Busca bloco diferente do atual que tenha a letra no mapa
   let bloco = null;
   for (const b of pack.todos) {
     if (b === estado.blocoAtual) continue;
@@ -275,11 +332,10 @@ export async function entrarPortalInterno(letra) {
     }
   }
 
-  // 2. Fallback: por ID
   if (!bloco) bloco = pack.porId[letra];
 
   if (!bloco) {
-    console.warn(`[portal ${letra}] nenhum bloco com '${letra}' encontrado em ${estado.nomeMapaArquivo}`);
+    mostrarToast(`⚠ Portal interno ${letra}: nenhum bloco com "${letra}" em ${estado.nomeMapaArquivo}`, 'erro', 6000);
     return;
   }
 
@@ -307,7 +363,6 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
-// Mantido para compatibilidade (não é mais chamado pelo fluxo atual)
 export async function sairPortalInterno(letra) {
   if (estado.pilhaRetorno.length === 0) return;
   const retorno = estado.pilhaRetorno.pop();
