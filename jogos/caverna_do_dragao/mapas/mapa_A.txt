@@ -88,11 +88,11 @@ Jardim Subterrâneo
 INTRO:
 Um jardim subterrâneo iluminado por cogumelos mágicos. Parece um lugar seguro, mas criaturas espreitam entre as plantas.
 
-INSCRIÇÃO:
-Para uma passagem mágica só uma ferramenta mágica.
-
 META_REGIONAL:
 1
+
+INSCRIÇÃO:
+Para uma passagem mágica só uma ferramenta mágica.
 
 PORTAIS:
 B = mapa_B
