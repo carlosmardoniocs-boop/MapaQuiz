@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais + toasts de diagnóstico + timeout
+// transicao.js — portais + overlay persistente
 // ============================================================
 
 import {
@@ -13,70 +13,103 @@ import {
 import { salvarSave } from './save.js';
 
 // ------------------------------------------------------------
-// TOAST
+// Overlay de progresso
 // ------------------------------------------------------------
-let _toast = null;
-let _toastTimer = null;
-let _toastStyleInjected = false;
+let _overlay = null;
 
-export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
-  if (!_toastStyleInjected) {
-    _toastStyleInjected = true;
-    const style = document.createElement('style');
-    style.textContent = `
-      .game-toast {
-        position: fixed;
-        top: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        padding: 12px 20px;
-        border-radius: 8px;
-        color: #fff;
-        font-weight: bold;
-        font-size: 14px;
-        z-index: 9999;
-        max-width: 90vw;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-        display: none;
-        pointer-events: none;
-        text-align: center;
-        word-wrap: break-word;
-        line-height: 1.4;
-      }
-      .game-toast.erro { background: #c00; }
-      .game-toast.info { background: #06a; }
-      .game-toast.ok { background: #080; }
-      .game-toast.aviso { background: #c80; }
+function _criarOverlay() {
+  if (_overlay) return _overlay;
+  _overlay = document.createElement('div');
+  _overlay.id = 'transicao-overlay';
+  _overlay.style.cssText = `
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    color: #fff;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9997;
+    font-family: system-ui, sans-serif;
+    text-align: center;
+    padding: 24px;
+    pointer-events: none;
+  `;
+  document.body.appendChild(_overlay);
+  return _overlay;
+}
+
+export function mostrarLoading(msg) {
+  const o = _criarOverlay();
+  o.innerHTML = `
+    <div style="font-size: 56px; margin-bottom: 24px;">⏳</div>
+    <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">${msg}</div>
+    <div style="font-size: 13px; color: #aac;">Aguarde...</div>
+  `;
+  o.style.display = 'flex';
+  o.style.pointerEvents = 'none';
+}
+
+export function atualizarLoading(msg) {
+  const o = _criarOverlay();
+  if (o.style.display === 'flex' && o.style.pointerEvents === 'none') {
+    o.innerHTML = `
+      <div style="font-size: 56px; margin-bottom: 24px;">⏳</div>
+      <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">${msg}</div>
+      <div style="font-size: 13px; color: #aac;">Aguarde...</div>
     `;
-    document.head.appendChild(style);
   }
+}
 
-  if (!_toast) {
-    _toast = document.createElement('div');
-    _toast.className = 'game-toast';
-    document.body.appendChild(_toast);
+export function esconderLoading() {
+  if (_overlay) {
+    _overlay.style.display = 'none';
+    _overlay.style.pointerEvents = 'none';
   }
+}
 
-  _toast.textContent = msg;
-  _toast.className = 'game-toast ' + tipo;
-  _toast.style.display = 'block';
-
-  if (_toastTimer) clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => {
-    if (_toast) _toast.style.display = 'none';
-  }, duracaoMs);
+export function mostrarErroLoading(msg) {
+  const o = _criarOverlay();
+  o.innerHTML = `
+    <div style="font-size: 56px; margin-bottom: 24px;">⚠️</div>
+    <div style="font-size: 16px; font-weight: bold; color: #ff6666; margin-bottom: 16px; max-width: 480px; line-height: 1.4;">
+      ${msg}
+    </div>
+    <button id="btn-fechar-erro" style="
+      padding: 14px 28px;
+      font-size: 17px;
+      background: #c00;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: inherit;
+      pointer-events: auto;
+    ">Fechar</button>
+  `;
+  o.style.display = 'flex';
+  o.style.pointerEvents = 'auto';
+  const btn = o.querySelector('#btn-fechar-erro');
+  btn.addEventListener('click', () => {
+    o.style.display = 'none';
+    o.style.pointerEvents = 'none';
+  });
 }
 
 // ------------------------------------------------------------
-// Transição com timeout + snapshot
+// Transição — sem mexer em estado.teclas
 // ------------------------------------------------------------
 export async function transicionar(fn) {
-  if (estado.emTransicao) {
-    mostrarToast('⚠ Transição já em andamento — aguarde', 'aviso', 3000);
-    return false;
-  }
+  if (estado.emTransicao) return false;
   estado.emTransicao = true;
-  Object.keys(estado.teclas).forEach(k => estado.teclas[k] = false);
+
+  // Zera o eixo do joystick para não continuar andando durante o fade
+  if (estado.eixo) {
+    estado.eixo.x = 0;
+    estado.eixo.y = 0;
+  }
 
   const fade = document.getElementById('fade');
   fade.classList.add('ativo');
@@ -94,16 +127,15 @@ export async function transicionar(fn) {
 
   let sucesso = false;
   try {
-    // Timeout de 8s — evita travar para sempre
     const fnPromise = fn();
     const timeoutPromise = new Promise((_, rej) => {
-      setTimeout(() => rej(new Error('Tempo esgotado (8s) — verifique rede ou arquivo')), 8000);
+      setTimeout(() => rej(new Error('Tempo esgotado (10s) — verifique a rede')), 10000);
     });
     await Promise.race([fnPromise, timeoutPromise]);
     sucesso = true;
   } catch (e) {
     console.error('[transicao] erro:', e);
-    mostrarToast('⚠ ' + (e.message || String(e)), 'erro', 12000);
+    mostrarErroLoading(e.message || String(e));
     estado.mapa = snapshot.mapa;
     estado.metadados = snapshot.metadados;
     estado.metaLocal = snapshot.metaLocal;
@@ -120,7 +152,10 @@ export async function transicionar(fn) {
   fade.classList.remove('ativo');
   estado.emTransicao = false;
 
-  if (sucesso) salvarSave();
+  if (sucesso) {
+    esconderLoading();
+    salvarSave();
+  }
   return sucesso;
 }
 
@@ -226,16 +261,14 @@ async function retornarViaPortal() {
     ? estado.pilhaRetorno.pop()
     : { mapa: 'mapa_principal', x: null, y: null };
 
-  mostrarToast(`↩ Retornando para ${retorno.mapa}...`, 'info', 1500);
+  mostrarLoading(`↩ Retornando para ${retorno.mapa}...`);
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
-    const bloco = retorno.idBloco
-      ? (pack.porId[retorno.idBloco] || pack.principal)
-      : pack.principal;
-    aplicarMapa(bloco);
+    atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
+    aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = retorno.mapa;
-    estado.nomeMapa = bloco.titulo;
+    estado.nomeMapa = pack.principal.titulo;
     atualizarBarreirasGlobais();
 
     let rx, ry;
@@ -262,11 +295,11 @@ async function entrarNoMapa(destino, letra) {
     letra,
   };
 
-  mostrarToast(`📂 Carregando "${destino}.txt"...`, 'info', 2000);
+  mostrarLoading(`📂 Carregando "${destino}.txt"...`);
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(destino);
-    mostrarToast(`✅ Carregado: ${pack.principal.titulo}`, 'ok', 2000);
+    atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
     aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = destino;
     estado.nomeMapa = pack.principal.titulo;
@@ -287,10 +320,6 @@ async function entrarNoMapa(destino, letra) {
 export async function usarPortalExterno(letra) {
   const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
-
-  const alvo = declarado || `mapa_${letra}`;
-  const acao = (topo && topo.mapa === declarado) ? 'retornar' : 'ir';
-  mostrarToast(`🚪 ${letra} → ${acao}: ${alvo}`, 'info', 1500);
 
   let ehRetorno = false;
 
@@ -323,7 +352,7 @@ function blocoTemLetra(bloco, letra) {
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
   if (!pack) {
-    mostrarToast(`⚠ Portal ${letra}: cache ausente`, 'erro', 6000);
+    mostrarErroLoading(`Portal ${letra}: cache ausente`);
     return;
   }
 
@@ -339,11 +368,9 @@ export async function entrarPortalInterno(letra) {
   if (!bloco) bloco = pack.porId[letra];
 
   if (!bloco) {
-    mostrarToast(`⚠ Portal ${letra}: sem bloco com "${letra}"`, 'erro', 8000);
+    mostrarErroLoading(`Portal ${letra}: nenhum bloco com "${letra}" em ${estado.nomeMapaArquivo}`);
     return;
   }
-
-  mostrarToast(`🚪 ${letra} → "${bloco.titulo}"`, 'info', 1500);
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
@@ -352,6 +379,8 @@ export async function entrarPortalInterno(letra) {
     tituloBloco: estado.blocoAtual?.titulo || null,
     idBloco: estado.blocoAtual?.id || null,
   };
+
+  mostrarLoading(`🚪 ${letra} → "${bloco.titulo}"`);
 
   await transicionar(async () => {
     aplicarMapa(bloco);
