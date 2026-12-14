@@ -11,7 +11,7 @@ html, body {
 }
 
 /* ============================================================
-   MENU
+   MENU (mantido)
    ============================================================ */
 .menu-container {
   position: fixed; inset: 0;
@@ -106,218 +106,98 @@ html, body {
 }
 
 /* ============================================================
-   PAINEL DO PROFESSOR
+   PAINEL DO PROFESSOR (mantido — compacto)
    ============================================================ */
-.professor-lista {
-  max-width: 640px;
-  gap: 16px;
-}
-
+.professor-lista { max-width: 640px; gap: 16px; }
 .professor-turma-titulo {
-  font-size: 16px;
-  font-weight: bold;
-  color: #ffdf00;
-  margin-top: 8px;
-  margin-bottom: 4px;
-  padding: 8px 4px;
+  font-size: 16px; font-weight: bold; color: #ffdf00;
+  margin-top: 8px; margin-bottom: 4px; padding: 8px 4px;
   border-bottom: 1px solid rgba(255,223,0,0.3);
 }
-
 .professor-card {
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 14px;
   padding: 16px;
   display: flex; flex-direction: column; gap: 10px;
-  transition: background 0.15s;
 }
-.professor-card:hover { background: rgba(255,255,255,0.12); }
-
 .professor-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 8px; flex-wrap: wrap;
 }
-.professor-card-nome {
-  font-size: 17px; font-weight: bold;
-  color: #fff;
-}
-.professor-card-jogo {
-  font-size: 12px;
-  color: #aac;
-}
-
-.professor-card-corpo {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
+.professor-card-nome { font-size: 17px; font-weight: bold; color: #fff; }
+.professor-card-jogo { font-size: 12px; color: #aac; }
+.professor-card-corpo { display: flex; align-items: center; gap: 16px; }
 .professor-card-nota,
 .professor-modal-nota {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 8px 14px;
-  background: rgba(0,0,0,0.3);
-  border-radius: 10px;
-  border-left: 4px solid #ffdf00;
+  display: flex; align-items: baseline; gap: 4px;
+  padding: 8px 14px; background: rgba(0,0,0,0.3);
+  border-radius: 10px; border-left: 4px solid #ffdf00;
 }
-
-.professor-nota-valor {
-  font-size: 26px;
-  font-weight: bold;
-  color: #ffdf00;
-}
-.professor-nota-label {
-  font-size: 11px;
-  color: #aac;
-}
-
+.professor-nota-valor { font-size: 26px; font-weight: bold; color: #ffdf00; }
+.professor-nota-label { font-size: 11px; color: #aac; }
 .professor-card-stats,
 .professor-modal-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: #ddd;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px; color: #ddd;
 }
-
-.professor-card-status {
-  font-size: 13px;
-  color: #fff;
-}
-
-.professor-card-data {
-  font-size: 11px;
-  color: #889;
-}
-
-.professor-card-acoes {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
-}
-
+.professor-card-status { font-size: 13px; color: #fff; }
+.professor-card-data { font-size: 11px; color: #889; }
+.professor-card-acoes { display: flex; gap: 8px; margin-top: 4px; }
 .professor-btn-detalhes,
 .professor-btn-apagar {
-  flex: 1;
-  padding: 10px 12px;
-  font-size: 13px;
-  font-weight: bold;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  transition: opacity 0.15s;
+  flex: 1; padding: 10px 12px; font-size: 13px; font-weight: bold;
+  border-radius: 8px; border: none; cursor: pointer;
 }
-.professor-btn-detalhes {
-  background: rgba(80,140,255,0.7);
-  color: #fff;
-}
-.professor-btn-detalhes:hover { opacity: 0.85; }
-
-.professor-btn-apagar {
-  background: rgba(200,50,50,0.7);
-  color: #fff;
-}
-.professor-btn-apagar:hover { opacity: 0.85; }
-
+.professor-btn-detalhes { background: rgba(80,140,255,0.7); color: #fff; }
+.professor-btn-apagar { background: rgba(200,50,50,0.7); color: #fff; }
 .professor-btn-csv {
   background: rgba(50,150,80,0.5);
   border-color: rgba(50,200,100,0.5);
 }
-
 .professor-modal {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 16px;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200; padding: 16px;
 }
-
 .professor-modal-card {
   background: #1a2a4a;
   border: 2px solid rgba(255,223,0,0.4);
   border-radius: 16px;
-  max-width: 520px;
-  width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
+  max-width: 520px; width: 100%;
+  max-height: 90vh; overflow-y: auto;
   padding: 20px;
   display: flex; flex-direction: column; gap: 14px;
   color: #fff;
 }
-
-.professor-modal-header { display: flex; flex-direction: column; gap: 4px; }
 .professor-modal-nome { font-size: 20px; font-weight: bold; }
 .professor-modal-jogo { font-size: 13px; color: #aac; }
-
 .professor-modal-section {
   border-top: 1px solid rgba(255,255,255,0.1);
   padding-top: 12px;
   display: flex; flex-direction: column; gap: 8px;
 }
-.professor-modal-titulo {
-  font-size: 14px;
-  font-weight: bold;
-  color: #ffdf00;
-}
-
+.professor-modal-titulo { font-size: 14px; font-weight: bold; color: #ffdf00; }
 .professor-letras-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px;
 }
-
 .professor-letra {
   aspect-ratio: 1;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: bold;
+  border-radius: 6px; font-size: 13px; font-weight: bold;
 }
-.professor-letra-ok {
-  background: rgba(50,180,50,0.6);
-  color: #fff;
-}
-.professor-letra-parcial {
-  background: rgba(230,180,50,0.6);
-  color: #fff;
-}
-.professor-letra-vazia {
-  background: rgba(255,255,255,0.1);
-  color: #889;
-}
-
+.professor-letra-ok { background: rgba(50,180,50,0.6); color: #fff; }
+.professor-letra-parcial { background: rgba(230,180,50,0.6); color: #fff; }
+.professor-letra-vazia { background: rgba(255,255,255,0.1); color: #889; }
 .professor-modal-legenda {
-  display: flex;
-  gap: 12px;
-  font-size: 11px;
-  color: #aac;
+  display: flex; gap: 12px; font-size: 11px; color: #aac;
   flex-wrap: wrap;
 }
-.professor-modal-legenda > span {
-  display: flex; align-items: center; gap: 4px;
-}
-.professor-modal-legenda .professor-letra {
-  width: 20px; height: 20px;
-  font-size: 10px;
-}
-
-.professor-modal-acoes {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
-}
-.professor-btn-fechar {
-  width: auto;
-  margin: 0;
-  padding: 10px 20px;
-}
+.professor-modal-legenda > span { display: flex; align-items: center; gap: 4px; }
+.professor-modal-legenda .professor-letra { width: 20px; height: 20px; font-size: 10px; }
+.professor-modal-acoes { display: flex; justify-content: flex-end; margin-top: 8px; }
+.professor-btn-fechar { width: auto; margin: 0; padding: 10px 20px; }
 
 /* ============================================================
    JOGO
@@ -350,49 +230,69 @@ canvas {
   white-space: nowrap;
 }
 
+/* ============================================================
+   CONTROLES — JOYSTICK + X/Y
+   ============================================================ */
 #controles { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 
-#dpad {
+#joystick {
   position: absolute;
-  left: calc(16px + env(safe-area-inset-left));
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: repeat(3, 56px);
-  grid-template-rows: repeat(2, 56px);
-  gap: 6px; pointer-events: auto;
+  left: calc(20px + env(safe-area-inset-left));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 140px; height: 140px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+  border: 3px solid rgba(255,255,255,0.35);
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
 }
 
-#dpad button, #btn-acao {
+#joystick-knob {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 60px; height: 60px;
+  margin-left: -30px; margin-top: -30px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.4);
+  border: 2px solid rgba(255,255,255,0.7);
+  pointer-events: none;
+  transition: transform 0.05s linear;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+
+#botoes-acao {
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  pointer-events: auto;
+}
+
+#btn-x, #btn-y {
+  border-radius: 50%;
   background: rgba(255,255,255,0.18);
-  border: 2px solid rgba(255,255,255,0.55);
-  border-radius: 12px;
-  color: #fff; font-size: 22px; font-weight: bold;
-  cursor: pointer; padding: 0;
+  border: 3px solid rgba(255,255,255,0.55);
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   touch-action: manipulation;
   transition: background 0.08s, transform 0.08s;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
 }
-
-#dpad button:active, #btn-acao:active {
+#btn-x { width: 80px; height: 80px; font-size: 28px; }
+#btn-y { width: 62px; height: 62px; font-size: 22px; }
+#btn-x:active, #btn-y:active {
   background: rgba(255,255,255,0.45);
   transform: scale(0.94);
 }
 
-.dpad-up    { grid-column: 2; grid-row: 1; }
-.dpad-left  { grid-column: 1; grid-row: 2; }
-.dpad-down  { grid-column: 2; grid-row: 2; }
-.dpad-right { grid-column: 3; grid-row: 2; }
-
-#btn-acao {
-  position: absolute;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  width: 84px; height: 84px;
-  border-radius: 50%;
-  font-size: 13px; letter-spacing: 0.5px;
-  pointer-events: auto;
-}
-
+/* ============================================================
+   FADE / LOADING
+   ============================================================ */
 #fade {
   position: absolute; inset: 0;
   background: #000; opacity: 0;
@@ -409,12 +309,18 @@ canvas {
   font-size: 18px; z-index: 30;
 }
 
+/* ============================================================
+   QUIZ / FALA — zona inferior reservada para os controles
+   ============================================================ */
 #quiz {
   position: absolute; inset: 0;
   background: rgba(0,0,0,0.75);
   display: none;
-  align-items: center; justify-content: center;
-  z-index: 40; padding: 16px;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 40;
+  padding: 60px 16px 180px 16px;
+  overflow-y: auto;
 }
 
 .quiz-card {
@@ -422,7 +328,7 @@ canvas {
   padding: 20px; max-width: 520px; width: 100%;
   box-shadow: 0 12px 40px rgba(0,0,0,0.4);
   display: flex; flex-direction: column; gap: 14px;
-  max-height: 90vh; overflow-y: auto;
+  margin-top: 10px;
 }
 
 .quiz-card.mini { border-top: 6px solid #ff8c00; }
@@ -438,8 +344,7 @@ canvas {
 }
 
 .quiz-fala-nome {
-  font-size: 13px;
-  font-weight: bold;
+  font-size: 13px; font-weight: bold;
   color: #4477dd;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -459,6 +364,11 @@ canvas {
 .quiz-btn:disabled { cursor: default; opacity: 0.85; }
 .quiz-btn.correta { background: #c8f5c8; border-color: #2a2; }
 .quiz-btn.errada  { background: #f8c8c8; border-color: #c22; }
+.quiz-btn.selecionado {
+  border-color: #4477dd;
+  background: #eef4ff;
+  box-shadow: 0 0 0 2px rgba(68,119,221,0.3);
+}
 
 .quiz-letra {
   display: inline-block; width: 22px; height: 22px;
@@ -477,3 +387,67 @@ canvas {
 .quiz-feedback {
   font-size: 16px; font-weight: bold; text-align: center; color: #444;
 }
+
+.quiz-dica-avancar {
+  font-size: 11px;
+  color: #999;
+  text-align: center;
+  font-style: italic;
+}
+
+/* ============================================================
+   PAUSE
+   ============================================================ */
+#pause {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.85);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+
+.pause-card {
+  background: #1a2a4a;
+  border: 2px solid rgba(255,223,0,0.4);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 420px;
+  width: 100%;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.pause-titulo {
+  font-size: 22px;
+  font-weight: bold;
+  text-align: center;
+  color: #ffdf00;
+}
+
+.pause-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pause-info strong { color: #aac; }
+
+.pause-btn {
+  padding: 12px 20px;
+  border-radius: 10px;
+  border: 2px solid rgba(255,255,255,0.3);
+  background: rgba(80,140,255,0.5);
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.pause-btn:hover { background: rgba(80,140,255,0.7); }
