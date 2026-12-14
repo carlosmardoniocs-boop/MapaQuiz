@@ -1,7 +1,3 @@
-// ============================================================
-// estado.js — estado global + constantes
-// ============================================================
-
 export const TILE = 40;
 export const VELOCIDADE = 4;
 export const VELOCIDADE_INIMIGO = 2;
@@ -18,6 +14,7 @@ export const PONTOS_CHEFE_PADRAO = 10;
 export const RAIO_FALA_CHEFE = 5;
 export const VIDA_INICIAL = 5;
 export const CHANCES_INICIAIS = 3;
+export const META_REGIONAL_PADRAO = 3;
 
 export const CORES_PERSONAGEM = [
   '#3366ff', '#ff3333', '#33cc33', '#ffcc00', '#cc33ff', '#ff6600',
@@ -26,9 +23,10 @@ export const CORES_PERSONAGEM = [
 export const SIMB = {
   PAREDE: '#', CHAO: '.', SPAWN: '@', SAIDA: '!',
   FRAGMENTO_LOCAL: '+', BARREIRA_LOCAL: ':',
+  FRAGMENTO_REGIONAL: '÷', BARREIRA_REGIONAL: '%',
   FRAGMENTO_GLOBAL: '$', BARREIRA_GLOBAL: '§',
   BARREIRA_PERGUNTA: '*', CHEFE: '&',
-  PATRULHA: ',',
+  PATRULHA: ',', FIXO: "'",
 };
 
 export const PORTAIS_EXTERNOS = 'ABCDEFGHIJKLMNO';
@@ -40,23 +38,13 @@ export const MINIONS = '7890';
 
 export const CORES = {
   '#': '#555555', '.': '#ffffff', '*': '#000000',
-  ':': '#8B4513', '§': '#7800b4', '+': '#ffdf00',
-  '$': '#ff8c00', '@': '#ffffff', '!': '#00d0a0', '&': '#c00080',
+  ':': '#8B4513', '%': '#B8860B', '§': '#7800b4',
+  '+': '#ffdf00', '÷': '#FFD700', '$': '#ff8c00',
+  '@': '#ffffff', '!': '#00d0a0', '&': '#c00080',
 };
 
-export const sessao = {
-  turma: null,
-  aluno: null,
-  corPersonagem: '#3366ff',
-  jogo: null,
-};
-
-export const dadosJogo = {
-  nome: '',
-  questoes: 0,
-  pontos: 0,
-  falas: '',
-};
+export const sessao = { turma: null, aluno: null, corPersonagem: '#3366ff', jogo: null };
+export const dadosJogo = { nome: '', questoes: 0, pontos: 0, falas: '' };
 
 export const estado = {
   mapa: [],
@@ -64,26 +52,25 @@ export const estado = {
   nomeMapaArquivo: 'mapa_principal',
   personagem: { x: 100, y: 100 },
   pontuacao: 0,
-
   vida: VIDA_INICIAL,
   vidaMax: VIDA_INICIAL,
-
   chancesDesafio: CHANCES_INICIAIS,
   desafioAberto: false,
-
   inimigos: [],
   perseguindo: null,
   pontosPatrulha: [],
   inimigosDerrotados: new Set(),
   inscricoesVistas: new Set(),
+  portaisFalados: new Set(),
 
   pontosLocais: {},
   metaLocal: 0,
+  pontosRegionais: {},
+  metasRegionais: {},
   pontosGlobais: 0,
   metaGlobal: 0,
 
   blocoAtual: null,
-
   teclas: { up: false, down: false, left: false, right: false },
   carregado: false,
   larguraView: 640,
@@ -101,6 +88,7 @@ export const estado = {
   miniquizRespondidas: new Set(),
   perguntasUsadas: {},
   metadados: {},
+  metadadosListas: {},
   cacheMapas: {},
   cachePerguntas: {},
   tempoInicio: Date.now(),
@@ -118,6 +106,9 @@ export function reiniciarVida() {
   estado.perguntasUsadas = {};
   estado.inimigosDerrotados = new Set();
   estado.inscricoesVistas = new Set();
+  estado.portaisFalados = new Set();
+  estado.pontosRegionais = {};
+  estado.metasRegionais = {};
   estado.tempoInicio = Date.now();
   estado.criadoEm = Date.now();
   estado.concluido = false;
