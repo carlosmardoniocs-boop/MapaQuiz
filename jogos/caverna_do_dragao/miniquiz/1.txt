@@ -1,3 +1,7 @@
+FALA:
+Goblin - Você acha que é inteligente?
+Goblin - Vamos ver!
+
 ITEM:
 Qual é a cor do céu?
 
