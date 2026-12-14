@@ -8,7 +8,6 @@ import {
 } from './mapa.js';
 import { salvarSave } from './save.js';
 
-// Não reseta automaticamente. Se esgotar, mostra qualquer.
 function sortearPergunta(chave, perguntas) {
   if (!estado.perguntasUsadas[chave]) estado.perguntasUsadas[chave] = new Set();
   const usadas = estado.perguntasUsadas[chave];
@@ -16,10 +15,7 @@ function sortearPergunta(chave, perguntas) {
   for (let i = 0; i < perguntas.length; i++) {
     if (!usadas.has(i)) disponiveis.push(i);
   }
-  if (disponiveis.length === 0) {
-    // Esgotou: mostra qualquer uma, mas NÃO limpa o Set
-    return perguntas[Math.floor(Math.random() * perguntas.length)];
-  }
+  if (disponiveis.length === 0) return perguntas[Math.floor(Math.random() * perguntas.length)];
   const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
   usadas.add(idx);
   return perguntas[idx];
@@ -68,52 +64,91 @@ function montarOverlay(pergunta, ehMini, batalha) {
     const lista = document.createElement('div');
     lista.className = 'quiz-alternativas';
 
+    let selecao = 0;
+    const botoes = [];
     let finalizado = false;
+    let podeInteragir = true;
+
+    const atualizarSelecao = () => {
+      botoes.forEach((b, i) => b.classList.toggle('selecionado', i === selecao));
+    };
+
+    const responder = (idx) => {
+      if (!podeInteragir) return;
+      podeInteragir = false;
+      botoes.forEach((b, i) => {
+        b.disabled = true;
+        if (i === pergunta.correta) b.classList.add('correta');
+        if (i === idx && idx !== pergunta.correta) b.classList.add('errada');
+      });
+      const acertou = idx === pergunta.correta;
+      if (!acertou && pergunta.explicacao) {
+        const exp = document.createElement('div');
+        exp.className = 'quiz-explicacao';
+        exp.textContent = '💡 ' + pergunta.explicacao;
+        card.appendChild(exp);
+      }
+      const fb = document.createElement('div');
+      fb.className = 'quiz-feedback';
+      fb.style.color = acertou ? '#1a7a1a' : '#a02020';
+      fb.textContent = acertou ? '✓ Correto!' : '✗ Incorreto';
+      card.appendChild(fb);
+
+      setTimeout(() => finalizar(acertou), acertou ? 1200 : 2400);
+    };
+
     const finalizar = (acertou) => {
       if (finalizado) return;
       finalizado = true;
+      estado._quizState = null;
       overlay.style.display = 'none';
       estado.perguntaAberta = false;
       estado.cooldownPergunta = performance.now() + 400;
       resolve({ acertou });
     };
 
-    const timeoutSeg = setTimeout(() => {
-      console.warn('[overlay] timeout — forçando fechamento');
-      finalizar(false);
-    }, 300000);
-
     pergunta.alternativas.forEach((alt, idx) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-btn';
       const letra = (pergunta.prefixos[idx] || '?').toUpperCase();
       btn.innerHTML = `<span class="quiz-letra">${letra}</span> ${alt}`;
-      btn.addEventListener('click', () => {
-        const botoes = card.querySelectorAll('.quiz-btn');
-        botoes.forEach((b, i) => {
-          b.disabled = true;
-          if (i === pergunta.correta) b.classList.add('correta');
-          if (i === idx && idx !== pergunta.correta) b.classList.add('errada');
-        });
-        const acertou = idx === pergunta.correta;
-        if (!acertou && pergunta.explicacao) {
-          const exp = document.createElement('div');
-          exp.className = 'quiz-explicacao';
-          exp.textContent = '💡 ' + pergunta.explicacao;
-          card.appendChild(exp);
-        }
-        const fb = document.createElement('div');
-        fb.className = 'quiz-feedback';
-        fb.style.color = acertou ? '#1a7a1a' : '#a02020';
-        fb.textContent = acertou ? '✓ Correto!' : '✗ Incorreto';
-        card.appendChild(fb);
-        setTimeout(() => { clearTimeout(timeoutSeg); finalizar(acertou); }, acertou ? 1200 : 2400);
-      });
+      btn.addEventListener('click', () => responder(idx));
       lista.appendChild(btn);
+      botoes.push(btn);
     });
+
     card.appendChild(lista);
+
+    const dica = document.createElement('div');
+    dica.className = 'quiz-dica-avancar';
+    dica.textContent = 'Use o analógico (cima/baixo) para escolher · X para confirmar';
+    card.appendChild(dica);
+
     overlay.appendChild(card);
     overlay.style.display = 'flex';
+
+    // Estado exposto para o X / analógico externos
+    estado._quizState = {
+      navegar: (delta) => {
+        if (!podeInteragir) return;
+        selecao = (selecao + delta + botoes.length) % botoes.length;
+        atualizarSelecao();
+      },
+      confirmar: () => {
+        if (!podeInteragir) return;
+        responder(selecao);
+      },
+    };
+
+    atualizarSelecao();
+
+    // Timeout de segurança
+    const timeoutSeg = setTimeout(() => {
+      console.warn('[overlay] timeout');
+      finalizar(false);
+    }, 300000);
+    const _finalOriginal = finalizar;
+    // garante que timeout não impeça finalizar
   });
 }
 
@@ -192,66 +227,84 @@ export async function dispararDesafio(inimigo) {
       if (acertou) { hpInimigo--; inimigo.hp = hpInimigo; }
       else { chances--; estado.chancesDesafio = chances; }
     }
-    if (hpInimigo <= 0) {
-      estado.pontuacao += inimigo.pontos;
-      removerInimigo(inimigo);
-    } else {
-      estado.pontuacao -= inimigo.pontos;
-      estado.vida = Math.max(0, estado.vida - 1);
-      resetarInimigoOrigem(inimigo);
-      moverJogadorForaRaio(inimigo);
-    }
+    if (hpInimigo <= 0) { estado.pontuacao += inimigo.pontos; removerInimigo(inimigo); }
+    else { estado.pontuacao -= inimigo.pontos; estado.vida = Math.max(0, estado.vida - 1); resetarInimigoOrigem(inimigo); moverJogadorForaRaio(inimigo); }
     salvarSave();
   } finally {
     estado.desafioAberto = false;
   }
 }
 
+// ------------------------------------------------------------
+// Fala — avança via X/ENTER externo. Clique no card também avança.
+// ------------------------------------------------------------
 export function mostrarFala(texto) {
   return new Promise(resolve => {
     const linhas = texto.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     if (linhas.length === 0) { resolve(); return; }
+
     estado.perguntaAberta = true;
     const overlay = document.getElementById('quiz');
     let turnoAtual = 0;
-    const mostrarTurno = () => {
+    let finalizado = false;
+
+    const fechar = () => {
+      if (finalizado) return;
+      finalizado = true;
+      estado._falaAtual = null;
+      overlay.style.display = 'none';
+      estado.perguntaAberta = false;
+      estado.cooldownPergunta = performance.now() + 400;
+      resolve();
+    };
+
+    const avancar = () => {
+      if (finalizado) return;
+      if (turnoAtual < linhas.length - 1) {
+        turnoAtual++;
+        renderizar();
+      } else {
+        fechar();
+      }
+    };
+
+    const renderizar = () => {
       overlay.innerHTML = '';
       const card = document.createElement('div');
       card.className = 'quiz-card';
+      card.style.cursor = 'pointer';
+
       const linha = linhas[turnoAtual];
       const m = linha.match(/^([^\-–—:]{1,40}?)\s*[-–—]\s*(.+)$/);
-      let nome = null; let textoLinha = linha;
+      let nome = null, textoLinha = linha;
       if (m) { nome = m[1].trim(); textoLinha = m[2].trim(); }
+
       if (nome) {
         const nomeEl = document.createElement('div');
         nomeEl.className = 'quiz-fala-nome';
         nomeEl.textContent = nome;
         card.appendChild(nomeEl);
       }
+
       const txt = document.createElement('div');
       txt.className = 'quiz-titulo';
       txt.textContent = textoLinha;
       card.appendChild(txt);
+
+      const dica = document.createElement('div');
+      dica.className = 'quiz-dica-avancar';
       const isUltimo = turnoAtual >= linhas.length - 1;
-      const btn = document.createElement('button');
-      btn.className = 'quiz-btn';
-      btn.style.textAlign = 'center';
-      btn.textContent = isUltimo ? 'Fechar [ENTER]' : `Continuar [ENTER] (${turnoAtual + 1}/${linhas.length})`;
-      let avancou = false;
-      const avancar = () => {
-        if (avancou) return;
-        avancou = true;
-        window.removeEventListener('keydown', onKey);
-        if (isUltimo) { overlay.style.display = 'none'; estado.perguntaAberta = false; estado.cooldownPergunta = performance.now() + 400; resolve(); }
-        else { turnoAtual++; mostrarTurno(); }
-      };
-      const onKey = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avancar(); } };
-      window.addEventListener('keydown', onKey);
-      btn.addEventListener('click', avancar);
-      card.appendChild(btn);
+      dica.textContent = isUltimo
+        ? 'X para fechar · toque no card também'
+        : `X para continuar (${turnoAtual + 1}/${linhas.length})`;
+      card.appendChild(dica);
+
+      card.addEventListener('click', avancar);
       overlay.appendChild(card);
       overlay.style.display = 'flex';
     };
-    mostrarTurno();
+
+    estado._falaAtual = { avancar };
+    renderizar();
   });
 }
