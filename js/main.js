@@ -18,14 +18,14 @@ import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
+let navLock = false;
+let navEixoAnterior = 0;
+
 function ehChaoEntidade(b) { return b === '.' || b === SIMB.PATRULHA; }
 
-// ------------------------------------------------------------
-// Busca inscrição tolerando acento e variações
-// ------------------------------------------------------------
 function obterInscricao() {
   const m = estado.metadados;
-  return m['INSCRICAO'] || m['INSCRIÇÃO'] || m['INSCRICAO '] || null;
+  return m['INSCRICAO'] || m['INSCRIÇÃO'] || null;
 }
 
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
@@ -135,50 +135,30 @@ function moverInimigos() {
   }
 }
 
-// ------------------------------------------------------------
-// INSCRIÇÃO — tolera acento, raio 2, uma vez por barreira
-// ------------------------------------------------------------
-async function verificarInscricoes() {
-  if (estado.perguntaAberta || estado.desafioAberto) return;
-
-  const inscricao = obterInscricao();
-  if (!inscricao) return;
+// Letreiro: atualiza estado.interacaoProxima a cada frame
+function atualizarInteracaoProxima() {
+  estado.interacaoProxima = null;
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
 
   const player = tileAtual();
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
-
-  // Raio 1 (prioritário)
-  for (const [dl, dc] of dirs.slice(0, 4)) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
     const nl = player.lin + dl, nc = player.col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-    const simb = estado.mapa[nl][nc];
-    if (simb === '*' || simb === '§' || simb === ':' || simb === '%') {
-      const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
-      if (!estado.inscricoesVistas.has(chave)) {
-        estado.inscricoesVistas.add(chave);
-        await mostrarFala(inscricao);
-        return;
-      }
-    }
-  }
 
-  // Raio 2 (fallback, se nenhuma adjacente)
-  for (const [dl, dc] of dirs) {
-    const nl = player.lin + dl * 2, nc = player.col + dc * 2;
-    if (nl < 0 || nl >= estado.mapa.length) continue;
-    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    const npc = estado.inimigos.find(i => i.tipo === 'npc' && i.lin === nl && i.col === nc && i.falaPropria);
+    if (npc) {
+      estado.interacaoProxima = { tipo: 'npc', alvo: npc, lin: nl, col: nc, texto: '💬 Conversar' };
+      return;
+    }
+
     const simb = estado.mapa[nl][nc];
-    if (simb === '*' || simb === '§' || simb === ':' || simb === '%') {
+    if ((simb === '§' || simb === '*' || simb === ':' || simb === '%') && obterInscricao()) {
       const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
       if (!estado.inscricoesVistas.has(chave)) {
-        // Só dispara se houver caminho livre
-        const bfs = bfsDistancia(player.lin, player.col, nl, nc, 3);
-        if (bfs <= 2) {
-          estado.inscricoesVistas.add(chave);
-          await mostrarFala(inscricao);
-          return;
-        }
+        estado.interacaoProxima = { tipo: 'barreira', lin: nl, col: nc, texto: '📜 Ler' };
+        return;
       }
     }
   }
@@ -190,6 +170,7 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
+  // Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -199,52 +180,44 @@ async function verificarInimigos() {
     }
   }
 
-  for (const ini of estado.inimigos) {
-    if (ini.tipo !== 'npc') continue;
-    const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
-    const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-    const perto = pixelDist < TILE * 1.5;
-    if (perto) {
-      if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') {
-        ini.estadoAnterior = ini.estado; ini.estado = 'olhando';
-      }
-    } else if (ini.estado === 'olhando') {
-      if (ini.estadoAnterior) { ini.estado = ini.estadoAnterior; ini.estadoAnterior = null; }
-      else ini.estado = ini.fasePatrulha === 'ida' ? 'patrulhando_ida' : 'patrulhando_volta';
-    }
-  }
-
+  // Minion: perseguição + fala quase encostando + desafio no toque
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' || ini.fixo) continue;
     if (ini.estado === 'retornando') continue;
+
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
     if ((ini.estado === 'parado' || ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') && bfs <= ini.raio) {
       ini.estado = 'perseguindo';
       estado.perseguindo = ini;
     }
-    if (ini.estado === 'perseguindo' && !ini.falaDisparada) {
-      const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
-      const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-      if (pixelDist < TILE * 1.5) {
-        ini.falaDisparada = true;
-        if (ini.falaPropria) { await mostrarFala(ini.falaPropria); return; }
-      }
+
+    const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
+    const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
+
+    // Fala quando quase encostando (antes do desafio)
+    if (ini.estado === 'perseguindo' && !ini.falaDisparada && ini.falaPropria && pixelDist < TILE * 1.15) {
+      ini.falaDisparada = true;
+      await mostrarFala(ini.falaPropria);
+      return;
     }
   }
 
+  // Desafio (encostando)
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
     if (ini.cooldownDesafio && performance.now() < ini.cooldownDesafio) continue;
+
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-    if (pixelDist < TILE * 1.1) {
+    if (pixelDist < TILE * 1.05) {
       ini.cooldownDesafio = performance.now() + 1500;
       await dispararDesafio(ini);
       return;
     }
   }
 
+  // Fuga
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -293,21 +266,18 @@ async function tentarPortalExterno(letra) {
 }
 
 function atualizar() {
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
 
-  let dx = 0, dy = 0;
-  if (estado.teclas.left) dx -= VELOCIDADE;
-  if (estado.teclas.right) dx += VELOCIDADE;
-  if (estado.teclas.up) dy -= VELOCIDADE;
-  if (estado.teclas.down) dy += VELOCIDADE;
+  const vx = estado.eixo.x * VELOCIDADE;
+  const vy = estado.eixo.y * VELOCIDADE;
 
   let moveu = false;
-  if (dx !== 0) {
-    const nx = estado.personagem.x + dx;
+  if (vx !== 0) {
+    const nx = estado.personagem.x + vx;
     if (!colideComParede(nx, estado.personagem.y)) { estado.personagem.x = nx; moveu = true; }
   }
-  if (dy !== 0) {
-    const ny = estado.personagem.y + dy;
+  if (vy !== 0) {
+    const ny = estado.personagem.y + vy;
     if (!colideComParede(estado.personagem.x, ny)) { estado.personagem.y = ny; moveu = true; }
   }
 
@@ -350,22 +320,81 @@ function atualizar() {
     }
   }
 
-  verificarInscricoes().catch(console.error);
   verificarInimigos().catch(console.error);
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
-async function interagirComEnter() {
-  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
-  const playerCX = estado.personagem.x + TILE / 2;
-  const playerCY = estado.personagem.y + TILE / 2;
-  for (const ini of estado.inimigos) {
-    if (ini.tipo !== 'npc') continue;
-    const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
-    const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-    if (pixelDist < TILE * 1.5) {
-      if (ini.falaPropria) { await mostrarFala(ini.falaPropria); return; }
+// Navegação no quiz via analógico (debounce)
+function processarNavegacaoQuiz() {
+  if (!estado._quizState) { navLock = false; navEixoAnterior = 0; return; }
+  const y = estado.eixo.y;
+  if (Math.abs(y) > 0.55) {
+    if (!navLock) {
+      estado._quizState.navegar(y < 0 ? -1 : 1);
+      navLock = true;
+      navEixoAnterior = y;
     }
+  } else if (Math.abs(y) < 0.3) {
+    navLock = false;
+    navEixoAnterior = 0;
+  }
+}
+
+async function interagirComEnter() {
+  // 1. Fala aberta → avança
+  if (estado._falaAtual) { estado._falaAtual.avancar(); return; }
+  // 2. Quiz aberto → confirma
+  if (estado._quizState) { estado._quizState.confirmar(); return; }
+  // 3. Pausa → nada
+  if (estado.pausado) return;
+  // 4. Interação com NPC/barreira adjacente
+  if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
+
+  const inter = estado.interacaoProxima;
+  if (!inter) return;
+
+  if (inter.tipo === 'npc') {
+    if (inter.alvo.falaPropria) await mostrarFala(inter.alvo.falaPropria);
+  } else if (inter.tipo === 'barreira') {
+    const chave = `${estado.nomeMapaArquivo}_${inter.lin}_${inter.col}`;
+    estado.inscricoesVistas.add(chave);
+    await mostrarFala(obterInscricao());
+  }
+}
+
+let pausaEl = null;
+function togglePause() {
+  if (estado._falaAtual || estado._quizState) return;
+  estado.pausado = !estado.pausado;
+  if (!pausaEl) pausaEl = document.getElementById('pause');
+
+  if (estado.pausado) {
+    const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
+    const regional = estado.pontosRegionais[estado.nomeMapaArquivo] || 0;
+    const metaRegional = estado.metasRegionais[estado.nomeMapaArquivo] || 0;
+    let acertos = 0;
+    for (const l in estado.respondidasPorLetra) acertos += estado.respondidasPorLetra[l].size;
+
+    pausaEl.innerHTML = `
+      <div class="pause-card">
+        <div class="pause-titulo">⏸ Pausa</div>
+        <div class="pause-info">
+          <div><strong>Mapa:</strong> ${estado.nomeMapa}</div>
+          <div><strong>Vida:</strong> ❤️ ${estado.vida}/${estado.vidaMax}</div>
+          <div><strong>Perguntas:</strong> 🏆 ${acertos}</div>
+          <div><strong>Pontuação extra:</strong> ⭐ ${estado.pontuacao.toFixed(1)}</div>
+          <div><strong>Locais:</strong> + ${local}/${estado.metaLocal}</div>
+          <div><strong>Regionais:</strong> ÷ ${regional}/${metaRegional}</div>
+          <div><strong>Globais:</strong> $ ${estado.pontosGlobais}/${estado.metaGlobal}</div>
+        </div>
+        <button class="pause-btn" id="pause-continuar">Continuar</button>
+      </div>
+    `;
+    pausaEl.style.display = 'flex';
+    pausaEl.querySelector('#pause-continuar').addEventListener('click', togglePause);
+  } else {
+    pausaEl.style.display = 'none';
+    pausaEl.innerHTML = '';
   }
 }
 
@@ -373,6 +402,8 @@ let ultimoTempo = 0;
 function loop(tempo) {
   if (tempo - ultimoTempo >= 16) {
     ultimoTempo = tempo;
+    processarNavegacaoQuiz();
+    atualizarInteracaoProxima();
     atualizar();
     desenhar();
   }
@@ -417,7 +448,7 @@ export async function iniciarJogoComSessao(pasta) {
       estado.perguntasUsadas[chave] = new Set(arr);
     }
     redimensionarCanvas();
-    configurarInput(interagirComEnter);
+    configurarInput(interagirComEnter, togglePause);
     window.addEventListener('resize', redimensionarCanvas);
     window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
     try {
@@ -436,65 +467,9 @@ export async function iniciarJogoComSessao(pasta) {
       estado.portalAtivo = null;
       estado.inimigos = (save.inimigos || []).map(ini => ({
         ...ini, cooldownDesafio: 0, stuckFrames: 0, missao: null,
-        chaoOriginal: ini.chaoOriginal || '.', estadoAnterior: null,
+        chaoOriginal: ini.chaoOriginal || '.',
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
       }));
       for (const ini of estado.inimigos) {
-        if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
-          ini.chaoOriginal = estado.mapa[ini.lin][ini.col];
-          estado.mapa[ini.lin][ini.col] = ini.simbolo;
-        }
-      }
-      atualizarBarreirasGlobais();
-      esconderLoading();
-      if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
-    } catch (e) {
-      console.error('Erro ao retomar save:', e);
-      mostrarErro('Erro ao retomar: ' + e.message);
-    }
-    return;
-  }
-
-  reiniciarVida();
-  estado.respondidas = new Set();
-  estado.respondidasPorLetra = {};
-  estado.miniquizRespondidas = new Set();
-  estado.perguntasUsadas = {};
-  estado.pontosLocais = {}; estado.pontosRegionais = {}; estado.metasRegionais = {};
-  estado.pontosGlobais = 0; estado.pontuacao = 0;
-  estado.inimigosDerrotados = new Set();
-  estado.inscricoesVistas = new Set();
-  estado.portaisFalados = new Set();
-
-  const totalReal = await contarFragmentosGlobais();
-  if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
-    console.warn(`[aviso] dados.txt declara PONTOS: ${dadosJogo.pontos}, mas os mapas têm ${totalReal} $. Usando ${totalReal}.`);
-  }
-  estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
-
-  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
-  redimensionarCanvas();
-  configurarInput(interagirComEnter);
-  window.addEventListener('resize', redimensionarCanvas);
-  window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
-
-  try {
-    const pack = await carregarMapaArquivo('mapa_principal');
-    aplicarMapa(pack.principal);
-    estado.nomeMapaArquivo = 'mapa_principal';
-    estado.nomeMapa = pack.principal.titulo;
-    const spawn = encontrarArroba();
-    if (spawn) { estado.personagem.x = spawn.col * TILE; estado.personagem.y = spawn.lin * TILE; }
-    estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
-    atualizarBarreirasGlobais();
-    esconderLoading();
-    if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
-    salvarSave();
-  } catch (e) {
-    console.error(e);
-    mostrarErro(e.message);
-  }
-}
-
-telaInicial();
+        if (ehChaoEntidade(estado.mapa[ini.lin]?
