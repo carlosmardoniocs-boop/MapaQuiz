@@ -1,5 +1,5 @@
 // ============================================================
-// transicao.js — portais + toast de diagnóstico
+// transicao.js — portais + toasts de diagnóstico + timeout
 // ============================================================
 
 import {
@@ -13,7 +13,7 @@ import {
 import { salvarSave } from './save.js';
 
 // ------------------------------------------------------------
-// TOAST — notificação flutuante (auto-injeta CSS)
+// TOAST
 // ------------------------------------------------------------
 let _toast = null;
 let _toastTimer = null;
@@ -46,6 +46,7 @@ export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
       .game-toast.erro { background: #c00; }
       .game-toast.info { background: #06a; }
       .game-toast.ok { background: #080; }
+      .game-toast.aviso { background: #c80; }
     `;
     document.head.appendChild(style);
   }
@@ -67,10 +68,13 @@ export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
 }
 
 // ------------------------------------------------------------
-// Transição com fade + snapshot + toast em caso de erro
+// Transição com timeout + snapshot
 // ------------------------------------------------------------
 export async function transicionar(fn) {
-  if (estado.emTransicao) return false;
+  if (estado.emTransicao) {
+    mostrarToast('⚠ Transição já em andamento — aguarde', 'aviso', 3000);
+    return false;
+  }
   estado.emTransicao = true;
   Object.keys(estado.teclas).forEach(k => estado.teclas[k] = false);
 
@@ -90,11 +94,16 @@ export async function transicionar(fn) {
 
   let sucesso = false;
   try {
-    await fn();
+    // Timeout de 8s — evita travar para sempre
+    const fnPromise = fn();
+    const timeoutPromise = new Promise((_, rej) => {
+      setTimeout(() => rej(new Error('Tempo esgotado (8s) — verifique rede ou arquivo')), 8000);
+    });
+    await Promise.race([fnPromise, timeoutPromise]);
     sucesso = true;
   } catch (e) {
     console.error('[transicao] erro:', e);
-    mostrarToast('⚠ ' + (e.message || String(e)), 'erro', 8000);
+    mostrarToast('⚠ ' + (e.message || String(e)), 'erro', 12000);
     estado.mapa = snapshot.mapa;
     estado.metadados = snapshot.metadados;
     estado.metaLocal = snapshot.metaLocal;
@@ -198,7 +207,7 @@ function moverParaForaDePortal(rx, ry) {
 }
 
 // ------------------------------------------------------------
-// PORTAIS: metadado declara destino
+// PORTAIS
 // ------------------------------------------------------------
 export function destinoDoPortal(letra) {
   const m = estado.metadados;
@@ -212,13 +221,12 @@ export function destinoDoPortal(letra) {
   return null;
 }
 
-// ------------------------------------------------------------
-// Retornar (pop da pilha)
-// ------------------------------------------------------------
 async function retornarViaPortal() {
   const retorno = estado.pilhaRetorno.length > 0
     ? estado.pilhaRetorno.pop()
     : { mapa: 'mapa_principal', x: null, y: null };
+
+  mostrarToast(`↩ Retornando para ${retorno.mapa}...`, 'info', 1500);
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
@@ -246,9 +254,6 @@ async function retornarViaPortal() {
   });
 }
 
-// ------------------------------------------------------------
-// Entrar em novo mapa (push na pilha)
-// ------------------------------------------------------------
 async function entrarNoMapa(destino, letra) {
   const origem = {
     mapa: estado.nomeMapaArquivo,
@@ -257,8 +262,11 @@ async function entrarNoMapa(destino, letra) {
     letra,
   };
 
+  mostrarToast(`📂 Carregando "${destino}.txt"...`, 'info', 2000);
+
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(destino);
+    mostrarToast(`✅ Carregado: ${pack.principal.titulo}`, 'ok', 2000);
     aplicarMapa(pack.principal);
     estado.nomeMapaArquivo = destino;
     estado.nomeMapa = pack.principal.titulo;
@@ -276,17 +284,13 @@ async function entrarNoMapa(destino, letra) {
   });
 }
 
-// ------------------------------------------------------------
-// PORTAL EXTERNO — decide entre entrar ou retornar
-// ------------------------------------------------------------
 export async function usarPortalExterno(letra) {
   const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
 
-  // Toast informativo (aparece rápido por 1.5s)
   const alvo = declarado || `mapa_${letra}`;
-  const acao = (topo && topo.mapa === declarado) ? 'retornar para' : 'ir para';
-  mostrarToast(`🚪 ${letra} → ${acao} ${alvo}`, 'info', 2000);
+  const acao = (topo && topo.mapa === declarado) ? 'retornar' : 'ir';
+  mostrarToast(`🚪 ${letra} → ${acao}: ${alvo}`, 'info', 1500);
 
   let ehRetorno = false;
 
@@ -319,7 +323,7 @@ function blocoTemLetra(bloco, letra) {
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
   if (!pack) {
-    console.warn(`[portal ${letra}] cache ausente`);
+    mostrarToast(`⚠ Portal ${letra}: cache ausente`, 'erro', 6000);
     return;
   }
 
@@ -335,9 +339,11 @@ export async function entrarPortalInterno(letra) {
   if (!bloco) bloco = pack.porId[letra];
 
   if (!bloco) {
-    mostrarToast(`⚠ Portal interno ${letra}: nenhum bloco com "${letra}" em ${estado.nomeMapaArquivo}`, 'erro', 6000);
+    mostrarToast(`⚠ Portal ${letra}: sem bloco com "${letra}"`, 'erro', 8000);
     return;
   }
+
+  mostrarToast(`🚪 ${letra} → "${bloco.titulo}"`, 'info', 1500);
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
