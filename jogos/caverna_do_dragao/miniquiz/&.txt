@@ -10,7 +10,7 @@ a
 ===
 
 ITEM:
-Qual é o coletivo de camelôs?
+Qual é o coletivo de camelos?
 
 a - boiada
 b - cáfila
