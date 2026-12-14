@@ -47,10 +47,10 @@ Ir para Lago das Sombras
 #.#.#.#.#.#.#.....1..#
 #,.............#.....#
 #.###.###.###..#..#..#
-#.............6...#..#
-#.........,+......#..#
+#.............6'..#..#
+#..........+......#..#
 #.###.###.###..#..#..#
-#..,...........#....,#
+#..,...........#6'..,#
 #.#.#.#.#.#.#........#
 #+#.#.#.#.#.#..#..##:#
 #.#.#.#.#.#.#..#..#..#
@@ -63,6 +63,9 @@ Biblioteca dos Condenados
 INTRO:
 Uma biblioteca antiga. Livros e pergaminhos registram a história da masmorra.
 
+INSCRIÇÃO:
+Consiga os três trechos do Poema dos Perdidos para abrir esta passagem.
+
 META:
 3
 
@@ -72,6 +75,8 @@ Eron - Nós não fomos os primeiros a procurar a saída.
 
 6:
 Nym - A masmorra não é uma prisão para vocês. É uma prisão para algo muito mais antigo.
+
+6:
 Nym - Os três fragmentos mantêm o selo enfraquecido, mas ainda ativo. 
 Nym - Reuni-los poderá romper o encantamento.
 
