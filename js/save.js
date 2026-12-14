@@ -26,7 +26,6 @@ export function carregarSave(aluno, jogo) {
     const save = JSON.parse(raw);
     if (save.versao !== 2) return null;
 
-    // Reidrata estado (main.js não precisa saber)
     estado.concluido = save.concluido || false;
     estado.criadoEm = save.criadoEm || save.ultimaAtualizacao || Date.now();
 
@@ -62,7 +61,7 @@ export function salvarSave() {
   if (!sessao.aluno || !sessao.jogo) return;
   if (estado.inimigos === undefined) return;
 
-  // Preserva criadoEm do save anterior, se existir
+  // Preserva criadoEm do save anterior
   let criadoEmAnterior = null;
   try {
     const raw = localStorage.getItem(chaveSave(sessao.aluno, sessao.jogo));
@@ -92,10 +91,14 @@ export function salvarSave() {
     vida: estado.vida,
     vidaMax: estado.vidaMax,
     pontuacao: estado.pontuacao,
+
     pontosLocais: { ...estado.pontosLocais },
+    pontosRegionais: { ...estado.pontosRegionais },
+    metasRegionais: { ...estado.metasRegionais },
     pontosGlobais: estado.pontosGlobais,
     metaLocal: estado.metaLocal,
     metaGlobal: estado.metaGlobal,
+
     respondidas: Array.from(estado.respondidas),
     respondidasPorLetra: Object.fromEntries(
       Object.entries(estado.respondidasPorLetra || {})
@@ -109,10 +112,16 @@ export function salvarSave() {
     mapaModificado: estado.mapa,
     metadadosMapa: estado.metadados,
     inimigosDerrotados: Array.from(estado.inimigosDerrotados || []),
+    inscricoesVistas: Array.from(estado.inscricoesVistas || []),
+    portaisFalados: Array.from(estado.portaisFalados || []),
     tileAnterior: estado.tileAnterior,
+
     inimigos: estado.inimigos.map(ini => ({
       tipo: ini.tipo,
       simbolo: ini.simbolo,
+      nome: ini.nome,
+      fixo: ini.fixo,
+      falaPropria: ini.falaPropria,
       x: ini.x, y: ini.y,
       lin: ini.lin, col: ini.col,
       origemLin: ini.origemLin, origemCol: ini.origemCol,
