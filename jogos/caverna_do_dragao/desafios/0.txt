@@ -1,0 +1,66 @@
+ITEM:
+Qual dessas palavras é um substantivo concreto?
+
+a - carro
+b - amizade
+
+RESPOSTA:
+a
+
+===
+
+a - pedreiro
+b - alegria
+
+RESPOSTA:
+a
+
+===
+
+a - beleza
+b - rua
+
+RESPOSTA:
+b
+
+===
+
+a - pedra
+b - amor
+
+RESPOSTA:
+a
+
+===
+
+a - terra
+b - sonolento
+
+RESPOSTA:
+a
+
+===
+
+a - união
+b - mar
+
+RESPOSTA:
+b
+
+===
+
+a - jardim
+b - felicidade
+
+RESPOSTA:
+a
+
+===
+
+a - dente
+b - lucidez 
+
+RESPOSTA:
+a
+
+===
