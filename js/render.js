@@ -1,7 +1,3 @@
-// ============================================================
-// render.js — desenho no canvas + HUD
-// ============================================================
-
 import { estado, sessao, TILE, CORES, MINIONS, NPCS, SIMB } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
@@ -29,18 +25,11 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
-  // Entidades e marcadores invisíveis → chão branco
   if (NPCS.includes(bloco) || MINIONS.includes(bloco) || bloco === '&') return '#ffffff';
   if (bloco === SIMB.PATRULHA) return '#ffffff';
   if (bloco === SIMB.FIXO) return '#ffffff';
-
-  // Vazio (espaço) → não desenha, mostra o verde de fundo (preserva pirâmide)
   if (bloco === ' ' || bloco === '\t') return null;
-
-  // Cores padrão do estado.js
   if (CORES[bloco]) return CORES[bloco];
-
-  // Restantes
   if (bloco === '!') return '#00d0a0';
   if (/[A-O]/.test(bloco)) return '#ff3333';
   if (/[P-Z]/.test(bloco)) return '#aa3333';
@@ -49,10 +38,8 @@ function corDoBloco(bloco) {
   return null;
 }
 
-function corDaEntidade(ini) {
-  if (ini.tipo === 'npc') {
-    return ini.estado === 'olhando' ? '#ffcc00' : '#ff9933';
-  }
+function corDaEntidade(ini, perto) {
+  if (ini.tipo === 'npc') return perto ? '#ffcc00' : '#ff9933';
   if (ini.tipo === 'chefe') return '#c00080';
   if (ini.simbolo === '7') return '#ff6666';
   if (ini.simbolo === '8') return '#ff4488';
@@ -67,6 +54,33 @@ function contarAcertosFixos() {
     total += estado.respondidasPorLetra[letra].size;
   }
   return total;
+}
+
+function desenharLetreiro(ctx, texto, px, py, ts) {
+  ctx.font = 'bold 12px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const padding = 8;
+  const w = ctx.measureText(texto).width + padding * 2;
+  const h = 24;
+  const x = px + ts / 2 - w / 2;
+  const y = py - h - 4;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, 6);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff';
+  ctx.fillText(texto, px + ts / 2, y + h / 2);
 }
 
 export function desenhar() {
@@ -105,18 +119,22 @@ export function desenhar() {
       const bloco = estado.mapa[lin][col];
       const cor = corDoBloco(bloco);
       if (!cor) continue;
-      const px = col * ts - camX;
-      const py = lin * ts - camY;
       ctx.fillStyle = cor;
-      ctx.fillRect(px, py, ts, ts);
+      ctx.fillRect(col * ts - camX, lin * ts - camY, ts, ts);
     }
   }
 
+  const playerCX = estado.personagem.x + TILE / 2;
+  const playerCY = estado.personagem.y + TILE / 2;
+
   // Entidades
   for (const ini of estado.inimigos) {
+    const iniCX = ini.x + TILE / 2;
+    const iniCY = ini.y + TILE / 2;
+    const perto = ini.tipo === 'npc' && Math.hypot(playerCX - iniCX, playerCY - iniCY) < TILE * 1.5;
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
-    ctx.fillStyle = corDaEntidade(ini);
+    ctx.fillStyle = corDaEntidade(ini, perto);
     ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
   }
 
@@ -125,6 +143,20 @@ export function desenhar() {
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
   ctx.fillRect(ppx + 1, ppy + 1, ts - 2, ts - 2);
+
+  // Letreiro (interação próxima)
+  if (estado.interacaoProxima && !estado.perguntaAberta && !estado.desafioAberto && !estado.pausado) {
+    const ip = estado.interacaoProxima;
+    let alvoX, alvoY;
+    if (ip.tipo === 'npc' && ip.alvo) {
+      alvoX = ip.alvo.x * s - camX;
+      alvoY = ip.alvo.y * s - camY;
+    } else {
+      alvoX = ip.col * ts - camX;
+      alvoY = ip.lin * ts - camY;
+    }
+    desenharLetreiro(ctx, ip.texto, alvoX, alvoY, ts);
+  }
 
   // HUD
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
