@@ -3,29 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>MapaQuiz</title>
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
-  <!-- Tela do jogo (canvas) -->
   <div id="game-container" style="display:none;">
     <canvas id="canvas"></canvas>
     <div id="hud">Carregando…</div>
+
     <div id="controles">
-      <div id="dpad">
-        <button class="dpad-up"    data-dir="up"    aria-label="Cima">▲</button>
-        <button class="dpad-left"  data-dir="left"  aria-label="Esquerda">◀</button>
-        <button class="dpad-down"  data-dir="down"  aria-label="Baixo">▼</button>
-        <button class="dpad-right" data-dir="right" aria-label="Direita">▶</button>
+      <div id="joystick">
+        <div id="joystick-knob"></div>
       </div>
-      <button id="btn-acao" aria-label="Ação">ENTER</button>
+      <div id="botoes-acao">
+        <button id="btn-x" aria-label="Ação">X</button>
+        <button id="btn-y" aria-label="Menu">Y</button>
+      </div>
     </div>
+
     <div id="fade"></div>
     <div id="loading">Carregando…</div>
     <div id="quiz" style="display:none;"></div>
+    <div id="pause" style="display:none;"></div>
   </div>
 
-  <!-- Menu (aparece primeiro) -->
   <div id="menu" class="menu-container"></div>
 
   <script type="module" src="js/main.js"></script>
