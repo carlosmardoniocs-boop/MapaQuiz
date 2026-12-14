@@ -1,10 +1,51 @@
 ITEM:
-Qual é a cor do sol?
+Que polígono tem três lados?
 
-a - Azul
-b - Verde
-c - Vermelho
-d - Amarelo
+a - Triângulo
+b - Quadrado
+c - Pentágono
+d - Hexágono
+
+RESPOSTA:
+a
+
+===
+
+ITEM:
+Que polígono tem quatro lados?
+
+a - Triângulo
+b - Quadrado
+c - Pentágono
+d - Hexágono
+
+RESPOSTA:
+b
+
+===
+
+ITEM:
+Que polígono tem cinco lados?
+
+a - Triângulo
+b - Quadrado
+c - Pentágono
+d - Hexágono
+
+RESPOSTA:
+c
+
+===
+
+ITEM:
+Que polígono tem seis lados?
+
+a - Triângulo
+b - Quadrado
+c - Pentágono
+d - Hexágono
 
 RESPOSTA:
 d
+
+===
