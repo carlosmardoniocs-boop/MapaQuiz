@@ -56,6 +56,16 @@ export const estado = {
   vidaMax: VIDA_INICIAL,
   chancesDesafio: CHANCES_INICIAIS,
   desafioAberto: false,
+
+  // Controles
+  eixo: { x: 0, y: 0 },
+  pausado: false,
+
+  // Interação
+  interacaoProxima: null,
+  _falaAtual: null,
+  _quizState: null,
+
   inimigos: [],
   perseguindo: null,
   pontosPatrulha: [],
@@ -71,7 +81,6 @@ export const estado = {
   metaGlobal: 0,
 
   blocoAtual: null,
-  teclas: { up: false, down: false, left: false, right: false },
   carregado: false,
   larguraView: 640,
   alturaView: 360,
@@ -112,4 +121,9 @@ export function reiniciarVida() {
   estado.tempoInicio = Date.now();
   estado.criadoEm = Date.now();
   estado.concluido = false;
+  estado.eixo = { x: 0, y: 0 };
+  estado.pausado = false;
+  estado.interacaoProxima = null;
+  estado._falaAtual = null;
+  estado._quizState = null;
 }
