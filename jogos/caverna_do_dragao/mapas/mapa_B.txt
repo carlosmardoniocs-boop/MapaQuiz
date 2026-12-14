@@ -48,9 +48,9 @@ Ir para Lago das Sombras
 #,.............#.....#
 #.###.###.###..#..#..#
 #.............6...#..#
-#......6..........#..#
+#.........,+......#..#
 #.###.###.###..#..#..#
-#..,........+..#....,#
+#..,...........#....,#
 #.#.#.#.#.#.#........#
 #+#.#.#.#.#.#..#..##:#
 #.#.#.#.#.#.#..#..#..#
@@ -63,14 +63,15 @@ Biblioteca dos Condenados
 INTRO:
 Uma biblioteca antiga. Livros e pergaminhos registram a história da masmorra.
 
+META:
+3
+
 1: 
 Eron - Agora me lembro! Eu já estive aqui antes!
 Eron - Nós não fomos os primeiros a procurar a saída.
 
 6:
 Nym - A masmorra não é uma prisão para vocês. É uma prisão para algo muito mais antigo.
-
-6:
 Nym - Os três fragmentos mantêm o selo enfraquecido, mas ainda ativo. 
 Nym - Reuni-los poderá romper o encantamento.
 
