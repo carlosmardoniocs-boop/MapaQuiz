@@ -20,6 +20,14 @@ import { telaInicial } from './menu.js';
 let loopIniciado = false;
 function ehChaoEntidade(b) { return b === '.' || b === SIMB.PATRULHA; }
 
+// ------------------------------------------------------------
+// Busca inscrição tolerando acento e variações
+// ------------------------------------------------------------
+function obterInscricao() {
+  const m = estado.metadados;
+  return m['INSCRICAO'] || m['INSCRIÇÃO'] || m['INSCRICAO '] || null;
+}
+
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   if (iniLin === targetLin && iniCol === targetCol) return 0;
   const visited = new Set([`${iniLin},${iniCol}`]);
@@ -127,12 +135,20 @@ function moverInimigos() {
   }
 }
 
+// ------------------------------------------------------------
+// INSCRIÇÃO — tolera acento, raio 2, uma vez por barreira
+// ------------------------------------------------------------
 async function verificarInscricoes() {
   if (estado.perguntaAberta || estado.desafioAberto) return;
-  if (!estado.metadados['INSCRICAO']) return;
+
+  const inscricao = obterInscricao();
+  if (!inscricao) return;
+
   const player = tileAtual();
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-  for (const [dl, dc] of dirs) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+
+  // Raio 1 (prioritário)
+  for (const [dl, dc] of dirs.slice(0, 4)) {
     const nl = player.lin + dl, nc = player.col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
@@ -141,8 +157,28 @@ async function verificarInscricoes() {
       const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
       if (!estado.inscricoesVistas.has(chave)) {
         estado.inscricoesVistas.add(chave);
-        await mostrarFala(estado.metadados['INSCRICAO']);
+        await mostrarFala(inscricao);
         return;
+      }
+    }
+  }
+
+  // Raio 2 (fallback, se nenhuma adjacente)
+  for (const [dl, dc] of dirs) {
+    const nl = player.lin + dl * 2, nc = player.col + dc * 2;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    const simb = estado.mapa[nl][nc];
+    if (simb === '*' || simb === '§' || simb === ':' || simb === '%') {
+      const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
+      if (!estado.inscricoesVistas.has(chave)) {
+        // Só dispara se houver caminho livre
+        const bfs = bfsDistancia(player.lin, player.col, nl, nc, 3);
+        if (bfs <= 2) {
+          estado.inscricoesVistas.add(chave);
+          await mostrarFala(inscricao);
+          return;
+        }
       }
     }
   }
@@ -247,7 +283,6 @@ function coletarGlobal(lin, col) {
 }
 
 async function tentarPortalExterno(letra) {
-  // Fala do portal (usa metadado A:, B:...)
   const chaveFala = `${estado.nomeMapaArquivo}_${letra}`;
   const falaPortal = estado.metadados[letra];
   if (falaPortal && !estado.portaisFalados.has(chaveFala)) {
@@ -370,6 +405,8 @@ export async function iniciarJogoComSessao(pasta) {
     estado.respondidas = new Set(save.respondidas || []);
     estado.miniquizRespondidas = new Set(save.miniquizRespondidas || []);
     estado.inimigosDerrotados = new Set(save.inimigosDerrotados || []);
+    estado.inscricoesVistas = new Set(save.inscricoesVistas || []);
+    estado.portaisFalados = new Set(save.portaisFalados || []);
     estado.tempoInicio = Date.now() - (save.tempoJogadoMs || 0);
     estado.respondidasPorLetra = {};
     for (const [letra, arr] of Object.entries(save.respondidasPorLetra || {})) {
