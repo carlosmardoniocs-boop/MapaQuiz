@@ -32,10 +32,6 @@ Goblin - Não vá adiante! O mestre não gosta de visitantes!
 7:
 Goblin - Você também está procurando a chave? Então não estamos tão diferentes!
 
-
-A:
-Voltar para a Câmara do Despertar
-
 P:
 Ir para Forja Esquecida
 
