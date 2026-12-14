@@ -229,7 +229,6 @@ html, body {
   border-color: rgba(50,200,100,0.5);
 }
 
-/* Modal de detalhes */
 .professor-modal {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.8);
@@ -438,6 +437,15 @@ canvas {
   font-size: 17px; font-weight: 700; color: #111; line-height: 1.3;
 }
 
+.quiz-fala-nome {
+  font-size: 13px;
+  font-weight: bold;
+  color: #4477dd;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
 .quiz-alternativas { display: flex; flex-direction: column; gap: 10px; }
 
 .quiz-btn {
@@ -468,14 +476,4 @@ canvas {
 
 .quiz-feedback {
   font-size: 16px; font-weight: bold; text-align: center; color: #444;
-}
-
-/* Nome do personagem nas falas */
-.quiz-fala-nome {
-  font-size: 13px;
-  font-weight: bold;
-  color: #4477dd;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 4px;
 }
