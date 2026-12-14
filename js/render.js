@@ -29,10 +29,18 @@ export function redimensionarCanvas() {
 }
 
 function corDoBloco(bloco) {
-  // Entidades e ',': chão branco normal (invisível)
+  // Entidades e marcadores invisíveis → chão branco
   if (NPCS.includes(bloco) || MINIONS.includes(bloco) || bloco === '&') return '#ffffff';
-  if (bloco === SIMB.PATRULHA) return '#ffffff';   // invisível — chão normal
+  if (bloco === SIMB.PATRULHA) return '#ffffff';
+  if (bloco === SIMB.FIXO) return '#ffffff';
+
+  // Vazio (espaço) → não desenha, mostra o verde de fundo (preserva pirâmide)
+  if (bloco === ' ' || bloco === '\t') return null;
+
+  // Cores padrão do estado.js
   if (CORES[bloco]) return CORES[bloco];
+
+  // Restantes
   if (bloco === '!') return '#00d0a0';
   if (/[A-O]/.test(bloco)) return '#ff3333';
   if (/[P-Z]/.test(bloco)) return '#aa3333';
@@ -104,6 +112,7 @@ export function desenhar() {
     }
   }
 
+  // Entidades
   for (const ini of estado.inimigos) {
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
@@ -111,15 +120,20 @@ export function desenhar() {
     ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
   }
 
+  // Personagem
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
   ctx.fillStyle = sessao.corPersonagem || '#3366ff';
   ctx.fillRect(ppx + 1, ppy + 1, ts - 2, ts - 2);
 
+  // HUD
   const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
+  const regional = estado.pontosRegionais[estado.nomeMapaArquivo] || 0;
+  const metaRegional = estado.metasRegionais[estado.nomeMapaArquivo] || 0;
   const acertos = contarAcertosFixos();
+
   document.getElementById('hud').textContent =
-    `${estado.nomeMapa} | ❤️${estado.vida}/${estado.vidaMax} | 🏆${acertos} | ⭐${estado.pontuacao.toFixed(1)} | +${local}/${estado.metaLocal} | $${estado.pontosGlobais}/${estado.metaGlobal}`;
+    `${estado.nomeMapa} | ❤️${estado.vida}/${estado.vidaMax} | 🏆${acertos} | ⭐${estado.pontuacao.toFixed(1)} | +${local}/${estado.metaLocal} | ÷${regional}/${metaRegional} | $${estado.pontosGlobais}/${estado.metaGlobal}`;
 }
 
 export function esconderLoading() {
