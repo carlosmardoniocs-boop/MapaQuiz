@@ -231,7 +231,7 @@ canvas {
 }
 
 /* ============================================================
-   CONTROLES — sempre acima dos overlays (z-index 50)
+   CONTROLES — sempre acima dos overlays
    ============================================================ */
 #controles {
   position: absolute; inset: 0;
@@ -239,6 +239,7 @@ canvas {
   z-index: 50;
 }
 
+/* ---------- JOYSTICK ---------- */
 #joystick {
   position: absolute;
   left: calc(20px + env(safe-area-inset-left));
@@ -258,14 +259,17 @@ canvas {
   width: 60px; height: 60px;
   margin-left: -30px; margin-top: -30px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9) 0%, rgba(220,220,220,0.85) 55%, rgba(150,150,150,0.85) 100%);
+  background: radial-gradient(circle at 30% 30%,
+    rgba(255,255,255,0.9) 0%,
+    rgba(220,220,220,0.85) 55%,
+    rgba(150,150,150,0.85) 100%);
   border: 2px solid rgba(80,80,80,0.9);
   pointer-events: none;
   transition: transform 0.05s linear;
   box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset 0 1px 3px rgba(255,255,255,0.8);
 }
 
-/* ---------- BOTÕES X e Y (diagonal estilo GameBoy) ---------- */
+/* ---------- BOTÕES X e Y (diagonal, iguais) ---------- */
 #botoes-acao {
   position: absolute;
   right: calc(20px + env(safe-area-inset-right));
@@ -275,12 +279,12 @@ canvas {
   pointer-events: none;
 }
 
-.btn-game {
+#btn-x, #btn-y {
   position: absolute;
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  font-size: 24px;
+  font-size: 26px;
   font-weight: bold;
   color: #2a2a2a;
   cursor: pointer;
@@ -306,7 +310,7 @@ canvas {
   letter-spacing: 1px;
 }
 
-.btn-game:active {
+#btn-x:active, #btn-y:active {
   transform: scale(0.9);
   filter: brightness(0.82);
   box-shadow:
@@ -345,7 +349,7 @@ canvas {
 }
 
 /* ============================================================
-   QUIZ / FALA (z-index 40 — fica abaixo dos controles 50)
+   QUIZ / FALA
    ============================================================ */
 #quiz {
   position: absolute; inset: 0;
@@ -431,7 +435,7 @@ canvas {
 }
 
 /* ============================================================
-   PAUSE (z-index 45 — acima do quiz, abaixo dos controles)
+   PAUSE
    ============================================================ */
 #pause {
   position: absolute; inset: 0;
