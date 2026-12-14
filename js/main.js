@@ -19,7 +19,7 @@ import { telaInicial } from './menu.js';
 
 let loopIniciado = false;
 let navLock = false;
-let navEixoAnterior = 0;
+let erroLoopLogged = false;
 
 function ehChaoEntidade(b) { return b === '.' || b === SIMB.PATRULHA; }
 
@@ -135,12 +135,14 @@ function moverInimigos() {
   }
 }
 
-// Letreiro: atualiza estado.interacaoProxima a cada frame
 function atualizarInteracaoProxima() {
   estado.interacaoProxima = null;
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
+  if (!estado.mapa || estado.mapa.length === 0) return;
 
   const player = tileAtual();
+  if (!Number.isFinite(player.lin) || !Number.isFinite(player.col)) return;
+
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = player.lin + dl, nc = player.col + dc;
@@ -170,7 +172,6 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // Fala do chefe
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
@@ -180,7 +181,6 @@ async function verificarInimigos() {
     }
   }
 
-  // Minion: perseguição + fala quase encostando + desafio no toque
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' || ini.fixo) continue;
     if (ini.estado === 'retornando') continue;
@@ -194,7 +194,6 @@ async function verificarInimigos() {
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
 
-    // Fala quando quase encostando (antes do desafio)
     if (ini.estado === 'perseguindo' && !ini.falaDisparada && ini.falaPropria && pixelDist < TILE * 1.15) {
       ini.falaDisparada = true;
       await mostrarFala(ini.falaPropria);
@@ -202,7 +201,6 @@ async function verificarInimigos() {
     }
   }
 
-  // Desafio (encostando)
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -217,7 +215,6 @@ async function verificarInimigos() {
     }
   }
 
-  // Fuga
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -268,6 +265,16 @@ async function tentarPortalExterno(letra) {
 function atualizar() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
 
+  // Guarda contra NaN (evita travar loop)
+  if (!Number.isFinite(estado.personagem.x) || !Number.isFinite(estado.personagem.y)) {
+    console.error('[main] personagem NaN — resetando para spawn');
+    const spawn = encontrarArroba() || { lin: 1, col: 1 };
+    estado.personagem.x = spawn.col * TILE;
+    estado.personagem.y = spawn.lin * TILE;
+  }
+  if (!Number.isFinite(estado.eixo.x)) estado.eixo.x = 0;
+  if (!Number.isFinite(estado.eixo.y)) estado.eixo.y = 0;
+
   const vx = estado.eixo.x * VELOCIDADE;
   const vy = estado.eixo.y * VELOCIDADE;
 
@@ -292,6 +299,10 @@ function atualizar() {
   moverInimigos();
 
   const tile = tileAtual();
+  if (!Number.isFinite(tile.lin) || !Number.isFinite(tile.col)) return;
+  if (tile.lin < 0 || tile.lin >= estado.mapa.length) return;
+  if (tile.col < 0 || tile.col >= estado.mapa[tile.lin].length) return;
+
   const mudouTile = !estado.tileAnterior || estado.tileAnterior.lin !== tile.lin || estado.tileAnterior.col !== tile.col;
 
   if (mudouTile) {
@@ -324,30 +335,23 @@ function atualizar() {
   estado.tileAnterior = { lin: tile.lin, col: tile.col };
 }
 
-// Navegação no quiz via analógico (debounce)
 function processarNavegacaoQuiz() {
-  if (!estado._quizState) { navLock = false; navEixoAnterior = 0; return; }
+  if (!estado._quizState) { navLock = false; return; }
   const y = estado.eixo.y;
   if (Math.abs(y) > 0.55) {
     if (!navLock) {
       estado._quizState.navegar(y < 0 ? -1 : 1);
       navLock = true;
-      navEixoAnterior = y;
     }
   } else if (Math.abs(y) < 0.3) {
     navLock = false;
-    navEixoAnterior = 0;
   }
 }
 
 async function interagirComEnter() {
-  // 1. Fala aberta → avança
   if (estado._falaAtual) { estado._falaAtual.avancar(); return; }
-  // 2. Quiz aberto → confirma
   if (estado._quizState) { estado._quizState.confirmar(); return; }
-  // 3. Pausa → nada
   if (estado.pausado) return;
-  // 4. Interação com NPC/barreira adjacente
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto) return;
 
   const inter = estado.interacaoProxima;
@@ -400,12 +404,20 @@ function togglePause() {
 
 let ultimoTempo = 0;
 function loop(tempo) {
-  if (tempo - ultimoTempo >= 16) {
-    ultimoTempo = tempo;
-    processarNavegacaoQuiz();
-    atualizarInteracaoProxima();
-    atualizar();
-    desenhar();
+  try {
+    if (tempo - ultimoTempo >= 16) {
+      ultimoTempo = tempo;
+      processarNavegacaoQuiz();
+      atualizarInteracaoProxima();
+      atualizar();
+      desenhar();
+    }
+    erroLoopLogged = false;
+  } catch (e) {
+    if (!erroLoopLogged) {
+      console.error('[loop] erro:', e);
+      erroLoopLogged = true;
+    }
   }
   requestAnimationFrame(loop);
 }
