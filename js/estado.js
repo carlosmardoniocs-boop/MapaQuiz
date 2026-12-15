@@ -14,15 +14,10 @@ export const PONTOS_CHEFE_PADRAO = 10;
 export const RAIO_FALA_CHEFE = 5;
 export const VIDA_INICIAL = 5;
 export const CHANCES_INICIAIS = 3;
-
-// Padrão 0 = sem meta regional → '%' não é removido automaticamente
 export const META_REGIONAL_PADRAO = 0;
 
-// Hitbox do jogador (menor que o tile, para fluir em corredores)
 export const HITBOX = 28;
 export const HITBOX_OFFSET = (TILE - HITBOX) / 2;
-
-// Hitbox de entidades
 export const HITBOX_ENT = 30;
 export const HITBOX_ENT_OFFSET = (TILE - HITBOX_ENT) / 2;
 
@@ -60,6 +55,7 @@ export const estado = {
   mapa: [],
   nomeMapa: 'mapa_principal',
   nomeMapaArquivo: 'mapa_principal',
+  blocoKeyAtual: '?',
   personagem: { x: 100, y: 100 },
   pontuacao: 0,
   vida: VIDA_INICIAL,
@@ -82,10 +78,15 @@ export const estado = {
   portaisFalados: new Set(),
   introsVistas: new Set(),
 
+  // Chaves locais por BLOCO (mapa): `${arquivo}__${titulo}`
   pontosLocais: {},
-  metaLocal: 0,
+  metasLocais: {},
+
+  // Chaves regionais por ARQUIVO
   pontosRegionais: {},
   metasRegionais: {},
+
+  // Globais (todos os arquivos)
   pontosGlobais: 0,
   metaGlobal: 0,
 
@@ -126,8 +127,11 @@ export function reiniciarVida() {
   estado.inscricoesVistas = new Set();
   estado.portaisFalados = new Set();
   estado.introsVistas = new Set();
+  estado.pontosLocais = {};
+  estado.metasLocais = {};
   estado.pontosRegionais = {};
   estado.metasRegionais = {};
+  estado.blocoKeyAtual = '?';
   estado.tempoInicio = Date.now();
   estado.criadoEm = Date.now();
   estado.concluido = false;
