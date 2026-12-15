@@ -19,7 +19,6 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
-// Hitbox do jogador — NÃO bloqueia NPCs (podem ser atravessados)
 export function colideComParede(px, py) {
   const x0 = px + HITBOX_OFFSET;
   const y0 = py + HITBOX_OFFSET;
@@ -35,8 +34,7 @@ export function colideComParede(px, py) {
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':' || b === '%') return true;
     if (b === ' ' || b === '\t') return true;
-    // Apenas minions e chefe bloqueiam (disparam desafio)
-    if (MINIONS.includes(b) || b === SIMB.CHEFE) return true;
+    if (NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE) return true;
   }
   return false;
 }
@@ -194,26 +192,49 @@ function temApostrofoAdjacente(lin, col) {
   return false;
 }
 
-export function aplicarMapa(mapaObj) {
+// ------------------------------------------------------------
+// Extrai metas e atualiza blocoKeyAtual (helper usado por aplicar*)
+// ------------------------------------------------------------
+function aplicarMetas(mapaObj, arq) {
+  const tit = mapaObj.titulo || 'principal';
+  const bk = `${arq}__${tit}`;
+  estado.blocoKeyAtual = bk;
+
+  // META_LOCAL ou META (aceita os dois)
+  const metaLocalTxt = mapaObj.metadados['META_LOCAL'] !== undefined
+    ? mapaObj.metadados['META_LOCAL']
+    : mapaObj.metadados['META'];
+  const metaLocal = metaLocalTxt !== undefined ? (parseInt(metaLocalTxt, 10) || 0) : 0;
+  estado.metasLocais[bk] = metaLocal;
+
+  // META_REGIONAL — só sobrescreve se declarado
+  const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
+  if (metaRegTxt !== undefined) {
+    const metaReg = parseInt(metaRegTxt, 10) || 0;
+    estado.metasRegionais[arq] = metaReg;
+  } else if (!(arq in estado.metasRegionais)) {
+    estado.metasRegionais[arq] = META_REGIONAL_PADRAO;
+  }
+
+  // META_GLOBAL — só sobrescreve se declarado e > 0
+  if (mapaObj.metadados['META_GLOBAL']) {
+    const mg = parseInt(mapaObj.metadados['META_GLOBAL'], 10);
+    if (!isNaN(mg) && mg > 0) estado.metaGlobal = mg;
+  }
+}
+
+export function aplicarMapa(mapaObj, nomeArquivo) {
+  const arq = nomeArquivo || estado.nomeMapaArquivo;
+
   if (estado.blocoAtual) estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.blocoAtual = mapaObj;
   estado.metadados = mapaObj.metadados;
   estado.metadadosListas = mapaObj.metadadosListas || {};
-  estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
 
-  const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
-  const metaReg = metaRegTxt !== undefined
-    ? (parseInt(metaRegTxt, 10) || 0)
-    : META_REGIONAL_PADRAO;
-  estado.metasRegionais[estado.nomeMapaArquivo] = metaReg;
+  aplicarMetas(mapaObj, arq);
 
-  if (mapaObj.metadados['META_GLOBAL']) {
-    const mg = parseInt(mapaObj.metadados['META_GLOBAL'], 10);
-    if (!isNaN(mg) && mg > 0) estado.metaGlobal = mg;
-  }
   estado.carregado = true;
-
   estado.inimigos = [];
   estado.perseguindo = null;
   derivarPontosPatrulha();
@@ -265,7 +286,6 @@ export function aplicarMapa(mapaObj) {
         cooldownDesafio: 0, stuckFrames: 0,
         patrulhaDestino: null, caminho: null, waypointIdx: 0, fasePatrulha: 'ida',
         missao: null, chaoOriginal: '.',
-        _persPath: null,
       });
     }
   }
@@ -286,17 +306,15 @@ export function aplicarMapa(mapaObj) {
   }
 }
 
-export function aplicarMapaRetomada(mapaObj) {
+export function aplicarMapaRetomada(mapaObj, nomeArquivo) {
+  const arq = nomeArquivo || estado.nomeMapaArquivo;
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.blocoAtual = mapaObj;
   estado.metadados = mapaObj.metadados;
   estado.metadadosListas = mapaObj.metadadosListas || {};
-  estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
-  const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
-  const metaReg = metaRegTxt !== undefined
-    ? (parseInt(metaRegTxt, 10) || 0)
-    : META_REGIONAL_PADRAO;
-  estado.metasRegionais[estado.nomeMapaArquivo] = metaReg;
+
+  aplicarMetas(mapaObj, arq);
+
   estado.carregado = true;
   estado.inimigos = [];
   estado.perseguindo = null;
@@ -333,7 +351,6 @@ export function resetarInimigoOrigem(inimigo) {
   inimigo.stuckFrames = 0;
   inimigo.caminho = null;
   inimigo.waypointIdx = 0;
-  inimigo._persPath = null;
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
@@ -347,7 +364,6 @@ export function chegouNaOrigem(inimigo) {
   }
   inimigo.falaDisparada = false; inimigo.stuckFrames = 0;
   inimigo.caminho = null; inimigo.waypointIdx = 0;
-  inimigo._persPath = null;
   if (inimigo.patrulhaDestino && inimigo.tipo !== 'chefe' && !inimigo.fixo) {
     const caminho = calcularCaminho(inimigo.origemLin, inimigo.origemCol, inimigo.patrulhaDestino.lin, inimigo.patrulhaDestino.col);
     if (caminho && caminho.length > 0) {
@@ -393,66 +409,6 @@ export function moverJogadorForaRaio(inimigo) {
       }
     }
   }
-}
-
-export function atualizarBarreirasLocais() {
-  const atual = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
-  if (estado.metaLocal <= 0) return 0;
-  if (atual < estado.metaLocal) return 0;
-  let removeu = 0;
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === ':') { estado.mapa[lin][col] = '.'; removeu++; }
-    }
-  }
-  return removeu;
-}
-
-export function atualizarBarreirasRegionais() {
-  const meta = estado.metasRegionais[estado.nomeMapaArquivo];
-  if (!meta || meta <= 0) return 0;
-  const atual = estado.pontosRegionais[estado.nomeMapaArquivo] || 0;
-  if (atual < meta) return 0;
-
-  let removeu = 0;
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === '%') { estado.mapa[lin][col] = '.'; removeu++; }
-    }
-  }
-  const pack = estado.cacheMapas[estado.nomeMapaArquivo];
-  if (pack) {
-    for (const bloco of pack.todos) {
-      if (bloco === estado.blocoAtual) continue;
-      for (let lin = 0; lin < bloco.linhas.length; lin++) {
-        for (let col = 0; col < bloco.linhas[lin].length; col++) {
-          if (bloco.linhas[lin][col] === '%') { bloco.linhas[lin][col] = '.'; removeu++; }
-        }
-      }
-    }
-  }
-  return removeu;
-}
-
-export function atualizarBarreirasGlobais() {
-  if (estado.pontosGlobais < estado.metaGlobal) return 0;
-  let removeu = 0;
-  for (const nomeArq in estado.cacheMapas) {
-    const pack = estado.cacheMapas[nomeArq];
-    for (const bloco of pack.todos) {
-      for (let lin = 0; lin < bloco.linhas.length; lin++) {
-        for (let col = 0; col < bloco.linhas[lin].length; col++) {
-          if (bloco.linhas[lin][col] === '§') { bloco.linhas[lin][col] = '.'; removeu++; }
-        }
-      }
-    }
-  }
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === '§') { estado.mapa[lin][col] = '.'; removeu++; }
-    }
-  }
-  return removeu;
 }
 
 export function destruirBarreiraAdjacente(lin, col) {
