@@ -66,7 +66,7 @@ Uma biblioteca antiga. Livros e pergaminhos registram a história da masmorra.
 INSCRIÇÃO:
 Consiga os três trechos do Poema dos Perdidos para abrir esta passagem.
 
-META:
+META_LOCAL:
 3
 
 1: 
