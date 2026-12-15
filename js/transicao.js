@@ -3,25 +3,11 @@ import {
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS
 } from './estado.js';
 import { carregarMapaArquivo } from './parser.js';
-import { aplicarMapa, atualizarBarreirasGlobais, encontrarArroba } from './mapa.js';
+import {
+  aplicarMapa, encontrarArroba
+} from './mapa.js';
 import { salvarSave } from './save.js';
-import { mostrarFala } from './quiz.js';
 
-// ------------------------------------------------------------
-// INTRO do mapa — mostra na primeira vez que entra em cada bloco
-// ------------------------------------------------------------
-export async function mostrarIntroSeNecessario() {
-  const intro = estado.metadados['INTRO'];
-  if (!intro) return;
-  const chave = `${estado.nomeMapaArquivo}_${estado.blocoAtual?.titulo || ''}`;
-  if (estado.introsVistas.has(chave)) return;
-  estado.introsVistas.add(chave);
-  await mostrarFala(intro);
-}
-
-// ------------------------------------------------------------
-// Overlay de progresso
-// ------------------------------------------------------------
 let _overlay = null;
 
 function _criarOverlay() {
@@ -30,11 +16,16 @@ function _criarOverlay() {
   _overlay.id = 'transicao-overlay';
   _overlay.style.cssText = `
     position: fixed; inset: 0;
-    background: rgba(0,0,0,0.92); color: #fff;
-    display: none; flex-direction: column;
-    align-items: center; justify-content: center;
-    z-index: 9997; font-family: system-ui, sans-serif;
-    text-align: center; padding: 24px;
+    background: rgba(0,0,0,0.92);
+    color: #fff;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9997;
+    font-family: system-ui, sans-serif;
+    text-align: center;
+    padding: 24px;
     pointer-events: none;
   `;
   document.body.appendChild(_overlay);
@@ -64,15 +55,24 @@ export function atualizarLoading(msg) {
 }
 
 export function esconderLoading() {
-  if (_overlay) { _overlay.style.display = 'none'; _overlay.style.pointerEvents = 'none'; }
+  if (_overlay) {
+    _overlay.style.display = 'none';
+    _overlay.style.pointerEvents = 'none';
+  }
 }
 
 export function mostrarErroLoading(msg) {
   const o = _criarOverlay();
   o.innerHTML = `
     <div style="font-size: 56px; margin-bottom: 24px;">⚠️</div>
-    <div style="font-size: 16px; font-weight: bold; color: #ff6666; margin-bottom: 16px; max-width: 480px; line-height: 1.4;">${msg}</div>
-    <button id="btn-fechar-erro" style="padding:14px 28px;font-size:17px;background:#c00;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-family:inherit;pointer-events:auto;">Fechar</button>
+    <div style="font-size: 16px; font-weight: bold; color: #ff6666; margin-bottom: 16px; max-width: 480px; line-height: 1.4;">
+      ${msg}
+    </div>
+    <button id="btn-fechar-erro" style="
+      padding: 14px 28px; font-size: 17px; background: #c00; color: #fff;
+      border: none; border-radius: 8px; cursor: pointer; font-weight: bold;
+      font-family: inherit; pointer-events: auto;
+    ">Fechar</button>
   `;
   o.style.display = 'flex';
   o.style.pointerEvents = 'auto';
@@ -81,9 +81,45 @@ export function mostrarErroLoading(msg) {
   });
 }
 
-// ------------------------------------------------------------
-// Transição
-// ------------------------------------------------------------
+// ---------- Toast flutuante (usado em main.js) ----------
+let _toast = null;
+let _toastTimer = null;
+let _toastStyleInjected = false;
+
+export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
+  if (!_toastStyleInjected) {
+    _toastStyleInjected = true;
+    const style = document.createElement('style');
+    style.textContent = `
+      .game-toast {
+        position: fixed; top: 20px; left: 50%;
+        transform: translateX(-50%);
+        padding: 12px 20px; border-radius: 8px;
+        color: #fff; font-weight: bold; font-size: 14px;
+        z-index: 9999; max-width: 90vw;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        display: none; pointer-events: none;
+        text-align: center; word-wrap: break-word; line-height: 1.4;
+      }
+      .game-toast.erro { background: #c00; }
+      .game-toast.info { background: #06a; }
+      .game-toast.ok { background: #080; }
+      .game-toast.aviso { background: #c80; }
+    `;
+    document.head.appendChild(style);
+  }
+  if (!_toast) {
+    _toast = document.createElement('div');
+    _toast.className = 'game-toast';
+    document.body.appendChild(_toast);
+  }
+  _toast.textContent = msg;
+  _toast.className = 'game-toast ' + tipo;
+  _toast.style.display = 'block';
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { if (_toast) _toast.style.display = 'none'; }, duracaoMs);
+}
+
 export async function transicionar(fn) {
   if (estado.emTransicao) return false;
   estado.emTransicao = true;
@@ -96,17 +132,18 @@ export async function transicionar(fn) {
   const snapshot = {
     mapa: estado.mapa.map(l => l.slice()),
     metadados: { ...estado.metadados },
-    metaLocal: estado.metaLocal,
     nomeMapaArquivo: estado.nomeMapaArquivo,
     nomeMapa: estado.nomeMapa,
-    x: estado.personagem.x, y: estado.personagem.y,
+    blocoKeyAtual: estado.blocoKeyAtual,
+    x: estado.personagem.x,
+    y: estado.personagem.y,
   };
 
   let sucesso = false;
   try {
     const fnPromise = fn();
     const timeoutPromise = new Promise((_, rej) => {
-      setTimeout(() => rej(new Error('Tempo esgotado (10s) — verifique a rede')), 10000);
+      setTimeout(() => rej(new Error('Tempo esgotado (10s)')), 10000);
     });
     await Promise.race([fnPromise, timeoutPromise]);
     sucesso = true;
@@ -115,10 +152,11 @@ export async function transicionar(fn) {
     mostrarErroLoading(e.message || String(e));
     estado.mapa = snapshot.mapa;
     estado.metadados = snapshot.metadados;
-    estado.metaLocal = snapshot.metaLocal;
     estado.nomeMapaArquivo = snapshot.nomeMapaArquivo;
     estado.nomeMapa = snapshot.nomeMapa;
-    estado.personagem.x = snapshot.x; estado.personagem.y = snapshot.y;
+    estado.blocoKeyAtual = snapshot.blocoKeyAtual;
+    estado.personagem.x = snapshot.x;
+    estado.personagem.y = snapshot.y;
   }
 
   const decorrido = performance.now() - inicio;
@@ -167,9 +205,7 @@ function spawnSeguro(letra) {
     if (estado.mapa[nl][nc] === '.') {
       const mi1 = posPortal.lin + dl, mj1 = posPortal.col + dc;
       const mi2 = posPortal.lin + dl * 2, mj2 = posPortal.col + dc * 2;
-      if (estado.mapa[mi1]?.[mj1] === '.' && estado.mapa[mi2]?.[mj2] === '.') {
-        return { lin: nl, col: nc };
-      }
+      if (estado.mapa[mi1]?.[mj1] === '.' && estado.mapa[mi2]?.[mj2] === '.') return { lin: nl, col: nc };
     }
   }
   return null;
@@ -185,7 +221,8 @@ function primeiroChaoLivre() {
 }
 
 function moverParaForaDePortal(rx, ry) {
-  const col = Math.floor(rx / TILE), lin = Math.floor(ry / TILE);
+  const col = Math.floor(rx / TILE);
+  const lin = Math.floor(ry / TILE);
   const simb = estado.mapa[lin]?.[col];
   if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) return { rx, ry };
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
@@ -218,43 +255,34 @@ async function retornarViaPortal() {
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
     atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
-    aplicarMapa(pack.principal);
+    aplicarMapa(pack.principal, retorno.mapa);  // 👈 nomeArquivo correto
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = pack.principal.titulo;
-    atualizarBarreirasGlobais();
 
     let rx, ry;
     if (retorno.x !== null && retorno.y !== null) {
       ({ rx, ry } = moverParaForaDePortal(retorno.x, retorno.y));
     } else {
       const spawn = primeiroChaoLivre() || encontrarArroba() || { lin: 0, col: 0 };
-      rx = spawn.col * TILE; ry = spawn.lin * TILE;
+      rx = spawn.col * TILE;
+      ry = spawn.lin * TILE;
     }
     estado.personagem.x = rx; estado.personagem.y = ry;
     estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
     estado.portalAtivo = null;
   });
-
-  await mostrarIntroSeNecessario();
 }
 
 async function entrarNoMapa(destino, letra) {
-  const origem = {
-    mapa: estado.nomeMapaArquivo,
-    x: estado.personagem.x,
-    y: estado.personagem.y,
-    letra,
-  };
-
+  const origem = { mapa: estado.nomeMapaArquivo, x: estado.personagem.x, y: estado.personagem.y, letra };
   mostrarLoading(`📂 Carregando "${destino}.txt"...`);
 
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(destino);
     atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
-    aplicarMapa(pack.principal);
+    aplicarMapa(pack.principal, destino);  // 👈 nomeArquivo correto
     estado.nomeMapaArquivo = destino;
     estado.nomeMapa = pack.principal.titulo;
-    atualizarBarreirasGlobais();
 
     let spawn = spawnSeguro(letra);
     if (!spawn) spawn = primeiroChaoLivre();
@@ -266,15 +294,13 @@ async function entrarNoMapa(destino, letra) {
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
-
-  await mostrarIntroSeNecessario();
 }
 
 export async function usarPortalExterno(letra) {
   const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
-
   let ehRetorno = false;
+
   if (declarado) {
     if (topo && topo.mapa === declarado) ehRetorno = true;
   } else {
@@ -289,7 +315,9 @@ export async function usarPortalExterno(letra) {
 }
 
 function blocoTemLetra(bloco, letra) {
-  for (const linha of bloco.linhas) for (const c of linha) if (c === letra) return true;
+  for (const linha of bloco.linhas) {
+    for (const c of linha) if (c === letra) return true;
+  }
   return false;
 }
 
@@ -318,41 +346,18 @@ export async function entrarPortalInterno(letra) {
   mostrarLoading(`🚪 ${letra} → "${bloco.titulo}"`);
 
   await transicionar(async () => {
-    aplicarMapa(bloco);
+    aplicarMapa(bloco, estado.nomeMapaArquivo);  // mesmo arquivo
     estado.nomeMapa = bloco.titulo;
-    atualizarBarreirasGlobais();
+
     const spawn = spawnSeguro(letra);
     if (!spawn) throw new Error(`Portal interno ${letra}: sem chão livre`);
-    estado.personagem.x = spawn.col * TILE; estado.personagem.y = spawn.lin * TILE;
+
+    estado.personagem.x = spawn.col * TILE;
+    estado.personagem.y = spawn.lin * TILE;
     estado.pilhaRetorno.push(retorno);
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
-
-  await mostrarIntroSeNecessario();
-}
-
-export async function sairPortalInterno(letra) {
-  if (estado.pilhaRetorno.length === 0) return;
-  const retorno = estado.pilhaRetorno.pop();
-
-  await transicionar(async () => {
-    const pack = await carregarMapaArquivo(retorno.mapa);
-    let bloco = pack.principal;
-    if (retorno.tituloBloco) {
-      for (const b of pack.todos) if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
-    }
-    aplicarMapa(bloco);
-    estado.nomeMapaArquivo = retorno.mapa;
-    estado.nomeMapa = bloco.titulo;
-    let rx = retorno.x, ry = retorno.y;
-    ({ rx, ry } = moverParaForaDePortal(rx, ry));
-    estado.personagem.x = rx; estado.personagem.y = ry;
-    estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
-    estado.portalAtivo = null;
-  });
-
-  await mostrarIntroSeNecessario();
 }
 
 export function finalizarJogo() {
@@ -369,6 +374,10 @@ export function finalizarJogo() {
   const minutos = Math.floor(segundos / 60);
   const tempoStr = `${String(minutos).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;
 
+  const bk = estado.blocoKeyAtual;
+  const local = estado.pontosLocais[bk] || 0;
+  const metaLocal = estado.metasLocais[bk] || 0;
+
   const overlay = document.getElementById('quiz');
   overlay.innerHTML = '';
   const card = document.createElement('div');
@@ -380,10 +389,10 @@ export function finalizarJogo() {
       Acertos em perguntas: ${totalAcertos} de ${questoes}<br>
       Tempo total: ${tempoStr}<br>
       <br>
-      Fragmentos locais (${estado.nomeMapa}): ${estado.pontosLocais[estado.nomeMapaArquivo] || 0}/${estado.metaLocal}<br>
+      Fragmentos locais (${estado.nomeMapa}): ${local}/${metaLocal}<br>
       Fragmentos globais: ${estado.pontosGlobais}/${estado.metaGlobal}<br>
       ⭐ Pontuação extra: ${estado.pontuacao.toFixed(1)}<br>
-      Mini-quizzes respondidos: ${estado.miniquizRespondidos?.size ?? estado.miniquizRespondidas.size}
+      Mini-quizzes respondidos: ${estado.miniquizRespondidas.size}
     </div>
   `;
   const btn = document.createElement('button');
