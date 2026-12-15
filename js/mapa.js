@@ -19,7 +19,7 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
-// Hitbox do jogador — menor que o tile, centrada
+// Hitbox do jogador — NÃO bloqueia NPCs (podem ser atravessados)
 export function colideComParede(px, py) {
   const x0 = px + HITBOX_OFFSET;
   const y0 = py + HITBOX_OFFSET;
@@ -35,7 +35,8 @@ export function colideComParede(px, py) {
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':' || b === '%') return true;
     if (b === ' ' || b === '\t') return true;
-    if (NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE) return true;
+    // Apenas minions e chefe bloqueiam (disparam desafio)
+    if (MINIONS.includes(b) || b === SIMB.CHEFE) return true;
   }
   return false;
 }
@@ -201,7 +202,6 @@ export function aplicarMapa(mapaObj) {
   estado.metadadosListas = mapaObj.metadadosListas || {};
   estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
 
-  // META_REGIONAL: se não declarado, usa 0 (não remove '%')
   const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
   const metaReg = metaRegTxt !== undefined
     ? (parseInt(metaRegTxt, 10) || 0)
@@ -265,6 +265,7 @@ export function aplicarMapa(mapaObj) {
         cooldownDesafio: 0, stuckFrames: 0,
         patrulhaDestino: null, caminho: null, waypointIdx: 0, fasePatrulha: 'ida',
         missao: null, chaoOriginal: '.',
+        _persPath: null,
       });
     }
   }
@@ -332,6 +333,7 @@ export function resetarInimigoOrigem(inimigo) {
   inimigo.stuckFrames = 0;
   inimigo.caminho = null;
   inimigo.waypointIdx = 0;
+  inimigo._persPath = null;
   if (estado.perseguindo === inimigo) estado.perseguindo = null;
 }
 
@@ -345,6 +347,7 @@ export function chegouNaOrigem(inimigo) {
   }
   inimigo.falaDisparada = false; inimigo.stuckFrames = 0;
   inimigo.caminho = null; inimigo.waypointIdx = 0;
+  inimigo._persPath = null;
   if (inimigo.patrulhaDestino && inimigo.tipo !== 'chefe' && !inimigo.fixo) {
     const caminho = calcularCaminho(inimigo.origemLin, inimigo.origemCol, inimigo.patrulhaDestino.lin, inimigo.patrulhaDestino.col);
     if (caminho && caminho.length > 0) {
@@ -405,9 +408,6 @@ export function atualizarBarreirasLocais() {
   return removeu;
 }
 
-// ---------------------------------------------
-// % só é removido se META_REGIONAL > 0 e pontos >= meta
-// ---------------------------------------------
 export function atualizarBarreirasRegionais() {
   const meta = estado.metasRegionais[estado.nomeMapaArquivo];
   if (!meta || meta <= 0) return 0;
