@@ -1,16 +1,23 @@
-// ============================================================
-// transicao.js — portais + overlay persistente
-// ============================================================
-
 import {
   estado, sessao, dadosJogo, TILE,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS
 } from './estado.js';
 import { carregarMapaArquivo } from './parser.js';
-import {
-  aplicarMapa, atualizarBarreirasGlobais, encontrarArroba
-} from './mapa.js';
+import { aplicarMapa, atualizarBarreirasGlobais, encontrarArroba } from './mapa.js';
 import { salvarSave } from './save.js';
+import { mostrarFala } from './quiz.js';
+
+// ------------------------------------------------------------
+// INTRO do mapa — mostra na primeira vez que entra em cada bloco
+// ------------------------------------------------------------
+export async function mostrarIntroSeNecessario() {
+  const intro = estado.metadados['INTRO'];
+  if (!intro) return;
+  const chave = `${estado.nomeMapaArquivo}_${estado.blocoAtual?.titulo || ''}`;
+  if (estado.introsVistas.has(chave)) return;
+  estado.introsVistas.add(chave);
+  await mostrarFala(intro);
+}
 
 // ------------------------------------------------------------
 // Overlay de progresso
@@ -22,18 +29,12 @@ function _criarOverlay() {
   _overlay = document.createElement('div');
   _overlay.id = 'transicao-overlay';
   _overlay.style.cssText = `
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.92);
-    color: #fff;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    z-index: 9997;
-    font-family: system-ui, sans-serif;
-    text-align: center;
-    padding: 24px;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92); color: #fff;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 9997; font-family: system-ui, sans-serif;
+    text-align: center; padding: 24px;
     pointer-events: none;
   `;
   document.body.appendChild(_overlay);
@@ -63,53 +64,30 @@ export function atualizarLoading(msg) {
 }
 
 export function esconderLoading() {
-  if (_overlay) {
-    _overlay.style.display = 'none';
-    _overlay.style.pointerEvents = 'none';
-  }
+  if (_overlay) { _overlay.style.display = 'none'; _overlay.style.pointerEvents = 'none'; }
 }
 
 export function mostrarErroLoading(msg) {
   const o = _criarOverlay();
   o.innerHTML = `
     <div style="font-size: 56px; margin-bottom: 24px;">⚠️</div>
-    <div style="font-size: 16px; font-weight: bold; color: #ff6666; margin-bottom: 16px; max-width: 480px; line-height: 1.4;">
-      ${msg}
-    </div>
-    <button id="btn-fechar-erro" style="
-      padding: 14px 28px;
-      font-size: 17px;
-      background: #c00;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: bold;
-      font-family: inherit;
-      pointer-events: auto;
-    ">Fechar</button>
+    <div style="font-size: 16px; font-weight: bold; color: #ff6666; margin-bottom: 16px; max-width: 480px; line-height: 1.4;">${msg}</div>
+    <button id="btn-fechar-erro" style="padding:14px 28px;font-size:17px;background:#c00;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-family:inherit;pointer-events:auto;">Fechar</button>
   `;
   o.style.display = 'flex';
   o.style.pointerEvents = 'auto';
-  const btn = o.querySelector('#btn-fechar-erro');
-  btn.addEventListener('click', () => {
-    o.style.display = 'none';
-    o.style.pointerEvents = 'none';
+  o.querySelector('#btn-fechar-erro').addEventListener('click', () => {
+    o.style.display = 'none'; o.style.pointerEvents = 'none';
   });
 }
 
 // ------------------------------------------------------------
-// Transição — sem mexer em estado.teclas
+// Transição
 // ------------------------------------------------------------
 export async function transicionar(fn) {
   if (estado.emTransicao) return false;
   estado.emTransicao = true;
-
-  // Zera o eixo do joystick para não continuar andando durante o fade
-  if (estado.eixo) {
-    estado.eixo.x = 0;
-    estado.eixo.y = 0;
-  }
+  if (estado.eixo) { estado.eixo.x = 0; estado.eixo.y = 0; }
 
   const fade = document.getElementById('fade');
   fade.classList.add('ativo');
@@ -121,8 +99,7 @@ export async function transicionar(fn) {
     metaLocal: estado.metaLocal,
     nomeMapaArquivo: estado.nomeMapaArquivo,
     nomeMapa: estado.nomeMapa,
-    x: estado.personagem.x,
-    y: estado.personagem.y,
+    x: estado.personagem.x, y: estado.personagem.y,
   };
 
   let sucesso = false;
@@ -141,8 +118,7 @@ export async function transicionar(fn) {
     estado.metaLocal = snapshot.metaLocal;
     estado.nomeMapaArquivo = snapshot.nomeMapaArquivo;
     estado.nomeMapa = snapshot.nomeMapa;
-    estado.personagem.x = snapshot.x;
-    estado.personagem.y = snapshot.y;
+    estado.personagem.x = snapshot.x; estado.personagem.y = snapshot.y;
   }
 
   const decorrido = performance.now() - inicio;
@@ -152,16 +128,10 @@ export async function transicionar(fn) {
   fade.classList.remove('ativo');
   estado.emTransicao = false;
 
-  if (sucesso) {
-    esconderLoading();
-    salvarSave();
-  }
+  if (sucesso) { esconderLoading(); salvarSave(); }
   return sucesso;
 }
 
-// ------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------
 function acharPosicao(letra) {
   for (let l = 0; l < estado.mapa.length; l++) {
     for (let c = 0; c < estado.mapa[l].length; c++) {
@@ -174,37 +144,29 @@ function acharPosicao(letra) {
 function spawnSeguro(letra) {
   const posPortal = acharPosicao(letra);
   if (!posPortal) return null;
-
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-
   for (const [dl, dc] of dirs) {
-    const nl = posPortal.lin + dl;
-    const nc = posPortal.col + dc;
+    const nl = posPortal.lin + dl, nc = posPortal.col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') return { lin: nl, col: nc };
   }
   for (const [dl, dc] of dirs) {
-    const nl = posPortal.lin + dl * 2;
-    const nc = posPortal.col + dc * 2;
+    const nl = posPortal.lin + dl * 2, nc = posPortal.col + dc * 2;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') {
-      const mi = posPortal.lin + dl;
-      const mj = posPortal.col + dc;
+      const mi = posPortal.lin + dl, mj = posPortal.col + dc;
       if (estado.mapa[mi]?.[mj] === '.') return { lin: nl, col: nc };
     }
   }
   for (const [dl, dc] of dirs) {
-    const nl = posPortal.lin + dl * 3;
-    const nc = posPortal.col + dc * 3;
+    const nl = posPortal.lin + dl * 3, nc = posPortal.col + dc * 3;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
     if (estado.mapa[nl][nc] === '.') {
-      const mi1 = posPortal.lin + dl;
-      const mj1 = posPortal.col + dc;
-      const mi2 = posPortal.lin + dl * 2;
-      const mj2 = posPortal.col + dc * 2;
+      const mi1 = posPortal.lin + dl, mj1 = posPortal.col + dc;
+      const mi2 = posPortal.lin + dl * 2, mj2 = posPortal.col + dc * 2;
       if (estado.mapa[mi1]?.[mj1] === '.' && estado.mapa[mi2]?.[mj2] === '.') {
         return { lin: nl, col: nc };
       }
@@ -223,35 +185,25 @@ function primeiroChaoLivre() {
 }
 
 function moverParaForaDePortal(rx, ry) {
-  const col = Math.floor(rx / TILE);
-  const lin = Math.floor(ry / TILE);
+  const col = Math.floor(rx / TILE), lin = Math.floor(ry / TILE);
   const simb = estado.mapa[lin]?.[col];
-  if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) {
-    return { rx, ry };
-  }
+  if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) return { rx, ry };
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = lin + dl, nc = col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-    if (estado.mapa[nl][nc] === '.') {
-      return { rx: nc * TILE, ry: nl * TILE };
-    }
+    if (estado.mapa[nl][nc] === '.') return { rx: nc * TILE, ry: nl * TILE };
   }
   return { rx, ry };
 }
 
-// ------------------------------------------------------------
-// PORTAIS
-// ------------------------------------------------------------
 export function destinoDoPortal(letra) {
   const m = estado.metadados;
   const portais = m['PORTAIS'] || m['Portais'] || m['portais'] || '';
   for (const l of portais.split('\n')) {
     const mm = l.trim().match(/^([A-Z])\s*=\s*(.+)$/i);
-    if (mm && mm[1].toUpperCase() === letra.toUpperCase()) {
-      return mm[2].trim();
-    }
+    if (mm && mm[1].toUpperCase() === letra.toUpperCase()) return mm[2].trim();
   }
   return null;
 }
@@ -276,15 +228,14 @@ async function retornarViaPortal() {
       ({ rx, ry } = moverParaForaDePortal(retorno.x, retorno.y));
     } else {
       const spawn = primeiroChaoLivre() || encontrarArroba() || { lin: 0, col: 0 };
-      rx = spawn.col * TILE;
-      ry = spawn.lin * TILE;
+      rx = spawn.col * TILE; ry = spawn.lin * TILE;
     }
-
-    estado.personagem.x = rx;
-    estado.personagem.y = ry;
+    estado.personagem.x = rx; estado.personagem.y = ry;
     estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
     estado.portalAtivo = null;
   });
+
+  await mostrarIntroSeNecessario();
 }
 
 async function entrarNoMapa(destino, letra) {
@@ -315,6 +266,8 @@ async function entrarNoMapa(destino, letra) {
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
+
+  await mostrarIntroSeNecessario();
 }
 
 export async function usarPortalExterno(letra) {
@@ -322,7 +275,6 @@ export async function usarPortalExterno(letra) {
   const declarado = destinoDoPortal(letra);
 
   let ehRetorno = false;
-
   if (declarado) {
     if (topo && topo.mapa === declarado) ehRetorno = true;
   } else {
@@ -332,41 +284,25 @@ export async function usarPortalExterno(letra) {
   }
 
   if (ehRetorno) return await retornarViaPortal();
-
   const destino = declarado || `mapa_${letra}`;
   return await entrarNoMapa(destino, letra);
 }
 
-// ------------------------------------------------------------
-// PORTAL INTERNO
-// ------------------------------------------------------------
 function blocoTemLetra(bloco, letra) {
-  for (const linha of bloco.linhas) {
-    for (const c of linha) {
-      if (c === letra) return true;
-    }
-  }
+  for (const linha of bloco.linhas) for (const c of linha) if (c === letra) return true;
   return false;
 }
 
 export async function entrarPortalInterno(letra) {
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
-  if (!pack) {
-    mostrarErroLoading(`Portal ${letra}: cache ausente`);
-    return;
-  }
+  if (!pack) { mostrarErroLoading(`Portal ${letra}: cache ausente`); return; }
 
   let bloco = null;
   for (const b of pack.todos) {
     if (b === estado.blocoAtual) continue;
-    if (blocoTemLetra(b, letra)) {
-      bloco = b;
-      break;
-    }
+    if (blocoTemLetra(b, letra)) { bloco = b; break; }
   }
-
   if (!bloco) bloco = pack.porId[letra];
-
   if (!bloco) {
     mostrarErroLoading(`Portal ${letra}: nenhum bloco com "${letra}" em ${estado.nomeMapaArquivo}`);
     return;
@@ -374,8 +310,7 @@ export async function entrarPortalInterno(letra) {
 
   const retorno = {
     mapa: estado.nomeMapaArquivo,
-    x: estado.personagem.x,
-    y: estado.personagem.y,
+    x: estado.personagem.x, y: estado.personagem.y,
     tituloBloco: estado.blocoAtual?.titulo || null,
     idBloco: estado.blocoAtual?.id || null,
   };
@@ -386,16 +321,15 @@ export async function entrarPortalInterno(letra) {
     aplicarMapa(bloco);
     estado.nomeMapa = bloco.titulo;
     atualizarBarreirasGlobais();
-
     const spawn = spawnSeguro(letra);
     if (!spawn) throw new Error(`Portal interno ${letra}: sem chão livre`);
-
-    estado.personagem.x = spawn.col * TILE;
-    estado.personagem.y = spawn.lin * TILE;
+    estado.personagem.x = spawn.col * TILE; estado.personagem.y = spawn.lin * TILE;
     estado.pilhaRetorno.push(retorno);
     estado.tileAnterior = { lin: spawn.lin, col: spawn.col };
     estado.portalAtivo = acharPosicao(letra);
   });
+
+  await mostrarIntroSeNecessario();
 }
 
 export async function sairPortalInterno(letra) {
@@ -406,39 +340,29 @@ export async function sairPortalInterno(letra) {
     const pack = await carregarMapaArquivo(retorno.mapa);
     let bloco = pack.principal;
     if (retorno.tituloBloco) {
-      for (const b of pack.todos) {
-        if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
-      }
+      for (const b of pack.todos) if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
     }
     aplicarMapa(bloco);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = bloco.titulo;
-
     let rx = retorno.x, ry = retorno.y;
     ({ rx, ry } = moverParaForaDePortal(rx, ry));
-
-    estado.personagem.x = rx;
-    estado.personagem.y = ry;
+    estado.personagem.x = rx; estado.personagem.y = ry;
     estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
     estado.portalAtivo = null;
   });
+
+  await mostrarIntroSeNecessario();
 }
 
-// ------------------------------------------------------------
-// Finalizar
-// ------------------------------------------------------------
 export function finalizarJogo() {
   estado.concluido = true;
   salvarSave();
 
   let totalAcertos = 0;
-  for (const letra in estado.respondidasPorLetra) {
-    totalAcertos += estado.respondidasPorLetra[letra].size;
-  }
+  for (const letra in estado.respondidasPorLetra) totalAcertos += estado.respondidasPorLetra[letra].size;
   const questoes = dadosJogo.questoes || 0;
-  const nota = questoes > 0
-    ? Math.min(10, (totalAcertos / questoes) * 10)
-    : 0;
+  const nota = questoes > 0 ? Math.min(10, (totalAcertos / questoes) * 10) : 0;
 
   const tempoMs = Date.now() - estado.tempoInicio;
   const segundos = Math.floor(tempoMs / 1000);
@@ -459,7 +383,7 @@ export function finalizarJogo() {
       Fragmentos locais (${estado.nomeMapa}): ${estado.pontosLocais[estado.nomeMapaArquivo] || 0}/${estado.metaLocal}<br>
       Fragmentos globais: ${estado.pontosGlobais}/${estado.metaGlobal}<br>
       ⭐ Pontuação extra: ${estado.pontuacao.toFixed(1)}<br>
-      Mini-quizzes respondidos: ${estado.miniquizRespondidas.size}
+      Mini-quizzes respondidos: ${estado.miniquizRespondidos?.size ?? estado.miniquizRespondidas.size}
     </div>
   `;
   const btn = document.createElement('button');
