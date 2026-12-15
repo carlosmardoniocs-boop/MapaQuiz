@@ -8,11 +8,14 @@ import { carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais } from 
 import {
   aplicarMapa, aplicarMapaRetomada, encontrarArroba, colideComParede, tileAtual,
   atualizarBarreirasLocais, atualizarBarreirasRegionais, atualizarBarreirasGlobais,
-  moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio, chegouNaOrigem
+  moverInimigoPixel, resetarInimigoOrigem, moverJogadorForaRaio, chegouNaOrigem,
+  calcularCaminho
 } from './mapa.js';
 import { redimensionarCanvas, desenhar, esconderLoading, mostrarErro } from './render.js';
 import { configurarInput } from './input.js';
-import { usarPortalExterno, entrarPortalInterno, finalizarJogo } from './transicao.js';
+import {
+  usarPortalExterno, entrarPortalInterno, finalizarJogo, mostrarIntroSeNecessario
+} from './transicao.js';
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
@@ -52,10 +55,8 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
-// NPC para se o jogador está exatamente no próximo passo
 function proximoPassoBloqueadoPorJogador(ini, dx, dy) {
-  const nx = ini.x + dx;
-  const ny = ini.y + dy;
+  const nx = ini.x + dx, ny = ini.y + dy;
   const p = estado.personagem;
   return Math.hypot((nx + TILE/2) - (p.x + TILE/2), (ny + TILE/2) - (p.y + TILE/2)) < TILE * 0.9;
 }
@@ -78,7 +79,6 @@ function moverPatrulha(ini) {
   if (Math.abs(diffX) > Math.abs(diffY)) dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
   else dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
 
-  // Se o jogador está exatamente no próximo passo, para e espera
   if (proximoPassoBloqueadoPorJogador(ini, dx, dy)) {
     ini.stuckFrames = (ini.stuckFrames || 0) + 1;
     return;
@@ -104,21 +104,61 @@ function moverPatrulha(ini) {
   } else ini.stuckFrames = 0;
 }
 
+// Perseguição com BFS — desvia de paredes/barreiras
+function moverPerseguindo(ini) {
+  const player = tileAtual();
+  const playerKey = `${player.lin},${player.col}`;
+
+  if (!ini._persPath || ini._persPath.key !== playerKey) {
+    const path = calcularCaminho(ini.lin, ini.col, player.lin, player.col, false);
+    ini._persPath = {
+      path: path && path.length > 0 ? path : null,
+      idx: 0,
+      key: playerKey,
+      stuckCount: 0,
+    };
+  }
+
+  const pp = ini._persPath;
+  if (!pp.path) return;
+  if (pp.idx >= pp.path.length) return;
+
+  const alvo = pp.path[pp.idx];
+  const alvoX = alvo.col * TILE;
+  const alvoY = alvo.lin * TILE;
+  const diffX = alvoX - ini.x;
+  const diffY = alvoY - ini.y;
+  const dist = Math.hypot(diffX, diffY);
+
+  if (dist < VELOCIDADE_INIMIGO * 2) {
+    pp.idx++;
+    return;
+  }
+
+  const dx = Math.sign(diffX) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffX));
+  const dy = Math.sign(diffY) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffY));
+
+  const oldX = ini.x, oldY = ini.y;
+  moverInimigoPixel(ini, dx, dy);
+
+  if (Math.abs(ini.x - oldX) < 0.5 && Math.abs(ini.y - oldY) < 0.5) {
+    pp.stuckCount++;
+    if (pp.stuckCount > 15) {
+      ini._persPath = null;
+      pp.stuckCount = 0;
+    }
+  } else {
+    pp.stuckCount = 0;
+  }
+}
+
 function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
   for (const ini of estado.inimigos) {
     if (ini.fixo) continue;
     if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') { moverPatrulha(ini); continue; }
-    if (ini.estado === 'perseguindo') {
-      const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
-      const diffX = playerCX - iniCX, diffY = playerCY - iniCY;
-      let dx = 0, dy = 0;
-      if (Math.abs(diffX) > Math.abs(diffY)) dx = Math.sign(diffX) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffX));
-      else dy = Math.sign(diffY) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffY));
-      moverInimigoPixel(ini, dx, dy);
-      continue;
-    }
+    if (ini.estado === 'perseguindo') { moverPerseguindo(ini); continue; }
     if (ini.estado === 'retornando') {
       const originCX = ini.origemX + TILE / 2, originCY = ini.origemY + TILE / 2;
       const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
@@ -199,16 +239,15 @@ async function verificarInimigos() {
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' || ini.fixo) continue;
     if (ini.estado === 'retornando') continue;
-
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
     if ((ini.estado === 'parado' || ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') && bfs <= ini.raio) {
       ini.estado = 'perseguindo';
+      ini._persPath = null;
       estado.perseguindo = ini;
     }
 
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-
     if (ini.estado === 'perseguindo' && !ini.falaDisparada && ini.falaPropria && pixelDist < TILE * 1.15) {
       ini.falaDisparada = true;
       await mostrarFala(ini.falaPropria);
@@ -220,7 +259,6 @@ async function verificarInimigos() {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
     if (ini.cooldownDesafio && performance.now() < ini.cooldownDesafio) continue;
-
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
     if (pixelDist < TILE * 1.05) {
@@ -275,16 +313,6 @@ async function tentarPortalExterno(letra) {
     await mostrarFala(falaPortal);
   }
   await usarPortalExterno(letra);
-}
-
-// INTRO do mapa (mostrada na primeira vez que entra no bloco)
-async function mostrarIntroSeNecessario() {
-  const intro = estado.metadados['INTRO'];
-  if (!intro) return;
-  const chave = `${estado.nomeMapaArquivo}_${estado.blocoAtual?.titulo || ''}`;
-  if (estado.introsVistas.has(chave)) return;
-  estado.introsVistas.add(chave);
-  await mostrarFala(intro);
 }
 
 function atualizar() {
@@ -362,13 +390,8 @@ function processarNavegacaoQuiz() {
   if (!estado._quizState) { navLock = false; return; }
   const y = estado.eixo.y;
   if (Math.abs(y) > 0.55) {
-    if (!navLock) {
-      estado._quizState.navegar(y < 0 ? -1 : 1);
-      navLock = true;
-    }
-  } else if (Math.abs(y) < 0.3) {
-    navLock = false;
-  }
+    if (!navLock) { estado._quizState.navegar(y < 0 ? -1 : 1); navLock = true; }
+  } else if (Math.abs(y) < 0.3) { navLock = false; }
 }
 
 async function interagirComEnter() {
@@ -437,10 +460,7 @@ function loop(tempo) {
     }
     erroLoopLogged = false;
   } catch (e) {
-    if (!erroLoopLogged) {
-      console.error('[loop] erro:', e);
-      erroLoopLogged = true;
-    }
+    if (!erroLoopLogged) { console.error('[loop] erro:', e); erroLoopLogged = true; }
   }
   requestAnimationFrame(loop);
 }
@@ -458,6 +478,9 @@ export async function iniciarJogoComSessao(pasta) {
   dadosJogo.questoes = dados.questoes;
   dadosJogo.pontos = dados.pontos;
   dadosJogo.falas = dados.falas;
+
+  // Esconde #loading ANTES de qualquer overlay (para não aparecer atrás)
+  esconderLoading();
 
   if (retomando) {
     sessao.corPersonagem = save.corPersonagem || sessao.corPersonagem;
@@ -483,10 +506,12 @@ export async function iniciarJogoComSessao(pasta) {
     for (const [chave, arr] of Object.entries(save.perguntasUsadas || {})) {
       estado.perguntasUsadas[chave] = new Set(arr);
     }
+
     redimensionarCanvas();
     configurarInput(interagirComEnter, togglePause);
     window.addEventListener('resize', redimensionarCanvas);
     window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
+
     try {
       const pack = await carregarMapaArquivo(save.mapaAtual);
       let bloco = pack.principal;
@@ -506,6 +531,7 @@ export async function iniciarJogoComSessao(pasta) {
         chaoOriginal: ini.chaoOriginal || '.',
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
+        _persPath: null,
       }));
       for (const ini of estado.inimigos) {
         if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
@@ -514,9 +540,8 @@ export async function iniciarJogoComSessao(pasta) {
         }
       }
       atualizarBarreirasGlobais();
-      esconderLoading();
       if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
-      mostrarIntroSeNecessario().catch(console.error);
+      await mostrarIntroSeNecessario();
     } catch (e) {
       console.error('Erro ao retomar save:', e);
       mostrarErro('Erro ao retomar: ' + e.message);
@@ -524,6 +549,7 @@ export async function iniciarJogoComSessao(pasta) {
     return;
   }
 
+  // NOVO JOGO
   reiniciarVida();
   estado.respondidas = new Set();
   estado.respondidasPorLetra = {};
@@ -542,11 +568,14 @@ export async function iniciarJogoComSessao(pasta) {
   }
   estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
 
-  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
+  // Config input ANTES de qualquer overlay (X funciona em FALAS e INTRO)
   redimensionarCanvas();
   configurarInput(interagirComEnter, togglePause);
   window.addEventListener('resize', redimensionarCanvas);
   window.addEventListener('orientationchange', () => setTimeout(redimensionarCanvas, 150));
+
+  // FALAS do dados.txt (X agora funciona)
+  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
 
   try {
     const pack = await carregarMapaArquivo('mapa_principal');
@@ -557,12 +586,9 @@ export async function iniciarJogoComSessao(pasta) {
     if (spawn) { estado.personagem.x = spawn.col * TILE; estado.personagem.y = spawn.lin * TILE; }
     estado.tileAnterior = { lin: spawn?.lin ?? 0, col: spawn?.col ?? 0 };
     atualizarBarreirasGlobais();
-    esconderLoading();
     if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
     salvarSave();
-
-    // Mostra o INTRO do primeiro mapa (se houver) — usa X para avançar
-    mostrarIntroSeNecessario().catch(console.error);
+    await mostrarIntroSeNecessario();
   } catch (e) {
     console.error(e);
     mostrarErro(e.message);
