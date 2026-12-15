@@ -1,5 +1,7 @@
 import {
-  estado, TILE, SIMB, NPCS, MINIONS,
+  estado, TILE,
+  HITBOX, HITBOX_OFFSET, HITBOX_ENT, HITBOX_ENT_OFFSET,
+  SIMB, NPCS, MINIONS,
   HP_INIMIGO, RAIO_ATENCAO, PONTOS_MINION,
   HP_CHEFE_PADRAO, PONTOS_CHEFE_PADRAO, META_REGIONAL_PADRAO
 } from './estado.js';
@@ -17,8 +19,14 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
+// Hitbox do jogador — menor que o tile, centrada
 export function colideComParede(px, py) {
-  const cantos = [[px, py], [px + TILE - 1, py], [px, py + TILE - 1], [px + TILE - 1, py + TILE - 1]];
+  const x0 = px + HITBOX_OFFSET;
+  const y0 = py + HITBOX_OFFSET;
+  const cantos = [
+    [x0, y0], [x0 + HITBOX - 1, y0],
+    [x0, y0 + HITBOX - 1], [x0 + HITBOX - 1, y0 + HITBOX - 1],
+  ];
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
@@ -35,7 +43,12 @@ export function colideComParede(px, py) {
 function ehChaoEntidade(b) { return b === '.' || b === SIMB.PATRULHA; }
 
 function colideInimigoExcluindo(ini, px, py) {
-  const cantos = [[px, py], [px + TILE - 1, py], [px, py + TILE - 1], [px + TILE - 1, py + TILE - 1]];
+  const x0 = px + HITBOX_ENT_OFFSET;
+  const y0 = py + HITBOX_ENT_OFFSET;
+  const cantos = [
+    [x0, y0], [x0 + HITBOX_ENT - 1, y0],
+    [x0, y0 + HITBOX_ENT - 1], [x0 + HITBOX_ENT - 1, y0 + HITBOX_ENT - 1],
+  ];
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
@@ -56,7 +69,10 @@ function sobrepoePlayerDemais(x, y) {
 }
 
 export function tileAtual() {
-  return { col: Math.floor((estado.personagem.x + TILE / 2) / TILE), lin: Math.floor((estado.personagem.y + TILE / 2) / TILE) };
+  return {
+    col: Math.floor((estado.personagem.x + TILE / 2) / TILE),
+    lin: Math.floor((estado.personagem.y + TILE / 2) / TILE),
+  };
 }
 
 export function encontrarArroba() {
@@ -185,7 +201,11 @@ export function aplicarMapa(mapaObj) {
   estado.metadadosListas = mapaObj.metadadosListas || {};
   estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
 
-  const metaReg = parseInt(mapaObj.metadados['META_REGIONAL'] || String(META_REGIONAL_PADRAO), 10) || META_REGIONAL_PADRAO;
+  // META_REGIONAL: se não declarado, usa 0 (não remove '%')
+  const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
+  const metaReg = metaRegTxt !== undefined
+    ? (parseInt(metaRegTxt, 10) || 0)
+    : META_REGIONAL_PADRAO;
   estado.metasRegionais[estado.nomeMapaArquivo] = metaReg;
 
   if (mapaObj.metadados['META_GLOBAL']) {
@@ -201,7 +221,6 @@ export function aplicarMapa(mapaObj) {
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
 
-  // Contadores por símbolo para atribuir falas na ordem
   const contadoresSer = {};
 
   for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -216,13 +235,11 @@ export function aplicarMapa(mapaObj) {
       const chave = `${tipo}_${lin}_${col}`;
       if (estado.inimigosDerrotados.has(chave)) { estado.mapa[lin][col] = '.'; continue; }
 
-      // Fala atribuída por índice de ocorrência daquele símbolo
       const lista = estado.metadadosListas[s] || [];
       const idx = contadoresSer[s] || 0;
       const falaPropria = lista[idx] || '';
       contadoresSer[s] = idx + 1;
 
-      // Nome extraído da fala ("Goblin - ..." → "Goblin")
       let nome = null;
       if (falaPropria) {
         const mNome = falaPropria.split('\n')[0].match(/^([^\-–—:]{1,40}?)\s*[-–—]\s*(.+)$/);
@@ -241,7 +258,7 @@ export function aplicarMapa(mapaObj) {
         x: col * TILE, y: lin * TILE, lin, col,
         origemLin: lin, origemCol: col, origemX: col * TILE, origemY: lin * TILE,
         hp: hpMax, hpMax, raio, pontos,
-        estado: fixo ? 'parado' : 'parado',
+        estado: 'parado',
         fixo,
         falaPropria,
         falaDisparada: false,
@@ -252,7 +269,6 @@ export function aplicarMapa(mapaObj) {
     }
   }
 
-  // Patrulha: NPCs móveis primeiro, depois minions móveis
   const ordenados = [
     ...estado.inimigos.filter(i => i.tipo === 'npc' && !i.fixo),
     ...estado.inimigos.filter(i => i.tipo === 'minion' && !i.fixo),
@@ -275,7 +291,10 @@ export function aplicarMapaRetomada(mapaObj) {
   estado.metadados = mapaObj.metadados;
   estado.metadadosListas = mapaObj.metadadosListas || {};
   estado.metaLocal = parseInt(mapaObj.metadados['META'] || '0', 10) || 0;
-  const metaReg = parseInt(mapaObj.metadados['META_REGIONAL'] || String(META_REGIONAL_PADRAO), 10) || META_REGIONAL_PADRAO;
+  const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
+  const metaReg = metaRegTxt !== undefined
+    ? (parseInt(metaRegTxt, 10) || 0)
+    : META_REGIONAL_PADRAO;
   estado.metasRegionais[estado.nomeMapaArquivo] = metaReg;
   estado.carregado = true;
   estado.inimigos = [];
@@ -386,17 +405,21 @@ export function atualizarBarreirasLocais() {
   return removeu;
 }
 
+// ---------------------------------------------
+// % só é removido se META_REGIONAL > 0 e pontos >= meta
+// ---------------------------------------------
 export function atualizarBarreirasRegionais() {
+  const meta = estado.metasRegionais[estado.nomeMapaArquivo];
+  if (!meta || meta <= 0) return 0;
   const atual = estado.pontosRegionais[estado.nomeMapaArquivo] || 0;
-  const meta = estado.metasRegionais[estado.nomeMapaArquivo] || 0;
-  if (meta <= 0 || atual < meta) return 0;
+  if (atual < meta) return 0;
+
   let removeu = 0;
   for (let lin = 0; lin < estado.mapa.length; lin++) {
     for (let col = 0; col < estado.mapa[lin].length; col++) {
       if (estado.mapa[lin][col] === '%') { estado.mapa[lin][col] = '.'; removeu++; }
     }
   }
-  // Remove '%' em todos os blocos do arquivo
   const pack = estado.cacheMapas[estado.nomeMapaArquivo];
   if (pack) {
     for (const bloco of pack.todos) {
@@ -417,27 +440,3 @@ export function atualizarBarreirasGlobais() {
   for (const nomeArq in estado.cacheMapas) {
     const pack = estado.cacheMapas[nomeArq];
     for (const bloco of pack.todos) {
-      for (let lin = 0; lin < bloco.linhas.length; lin++) {
-        for (let col = 0; col < bloco.linhas[lin].length; col++) {
-          if (bloco.linhas[lin][col] === '§') { bloco.linhas[lin][col] = '.'; removeu++; }
-        }
-      }
-    }
-  }
-  for (let lin = 0; lin < estado.mapa.length; lin++) {
-    for (let col = 0; col < estado.mapa[lin].length; col++) {
-      if (estado.mapa[lin][col] === '§') { estado.mapa[lin][col] = '.'; removeu++; }
-    }
-  }
-  return removeu;
-}
-
-export function destruirBarreiraAdjacente(lin, col) {
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-  for (const [dl, dc] of dirs) {
-    const nl = lin + dl, nc = col + dc;
-    if (nl < 0 || nl >= estado.mapa.length) continue;
-    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-    if (estado.mapa[nl][nc] === '*') estado.mapa[nl][nc] = '.';
-  }
-}
