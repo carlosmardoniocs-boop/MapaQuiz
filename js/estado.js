@@ -14,7 +14,17 @@ export const PONTOS_CHEFE_PADRAO = 10;
 export const RAIO_FALA_CHEFE = 5;
 export const VIDA_INICIAL = 5;
 export const CHANCES_INICIAIS = 3;
-export const META_REGIONAL_PADRAO = 3;
+
+// Padrão 0 = sem meta regional → '%' não é removido automaticamente
+export const META_REGIONAL_PADRAO = 0;
+
+// Hitbox do jogador (menor que o tile, para fluir em corredores)
+export const HITBOX = 28;
+export const HITBOX_OFFSET = (TILE - HITBOX) / 2;
+
+// Hitbox de entidades
+export const HITBOX_ENT = 30;
+export const HITBOX_ENT_OFFSET = (TILE - HITBOX_ENT) / 2;
 
 export const CORES_PERSONAGEM = [
   '#3366ff', '#ff3333', '#33cc33', '#ffcc00', '#cc33ff', '#ff6600',
@@ -57,11 +67,9 @@ export const estado = {
   chancesDesafio: CHANCES_INICIAIS,
   desafioAberto: false,
 
-  // Controles
   eixo: { x: 0, y: 0 },
   pausado: false,
 
-  // Interação
   interacaoProxima: null,
   _falaAtual: null,
   _quizState: null,
@@ -72,6 +80,7 @@ export const estado = {
   inimigosDerrotados: new Set(),
   inscricoesVistas: new Set(),
   portaisFalados: new Set(),
+  introsVistas: new Set(),
 
   pontosLocais: {},
   metaLocal: 0,
@@ -116,6 +125,7 @@ export function reiniciarVida() {
   estado.inimigosDerrotados = new Set();
   estado.inscricoesVistas = new Set();
   estado.portaisFalados = new Set();
+  estado.introsVistas = new Set();
   estado.pontosRegionais = {};
   estado.metasRegionais = {};
   estado.tempoInicio = Date.now();
