@@ -1,4 +1,4 @@
-import { estado, sessao, TILE, HITBOX, HITBOX_OFFSET, HITBOX_ENT, HITBOX_ENT_OFFSET, CORES, MINIONS, NPCS, SIMB } from './estado.js';
+import { estado, sessao, TILE, HITBOX_OFFSET, HITBOX_ENT_OFFSET, CORES, MINIONS, NPCS, SIMB } from './estado.js';
 import { larguraMapa } from './mapa.js';
 
 export function redimensionarCanvas() {
@@ -65,17 +65,14 @@ function desenharLetreiro(ctx, texto, px, py, ts) {
   const h = 24;
   const x = px + ts / 2 - w / 2;
   const y = py - h - 4;
-
   ctx.fillStyle = 'rgba(0,0,0,0.8)';
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, 6);
   else ctx.rect(x, y, w, h);
   ctx.fill();
-
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 1;
   ctx.stroke();
-
   ctx.fillStyle = '#fff';
   ctx.fillText(texto, px + ts / 2, y + h / 2);
 }
@@ -97,10 +94,8 @@ export function desenhar() {
 
   let camX = estado.personagem.x * s + (TILE * s) / 2 - W / 2;
   let camY = estado.personagem.y * s + (TILE * s) / 2 - H / 2;
-
   if (mapaW <= W) camX = (mapaW - W) / 2;
   else camX = Math.max(0, Math.min(camX, mapaW - W));
-
   if (mapaH <= H) camY = (mapaH - H) / 2;
   else camY = Math.max(0, Math.min(camY, mapaH - H));
 
@@ -124,7 +119,6 @@ export function desenhar() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // Entidades — desenhadas com inset relativo à hitbox (menores visualmente)
   const insetEnt = HITBOX_ENT_OFFSET * s;
   for (const ini of estado.inimigos) {
     const iniCX = ini.x + TILE / 2;
@@ -136,7 +130,6 @@ export function desenhar() {
     ctx.fillRect(px + insetEnt, py + insetEnt, ts - insetEnt * 2, ts - insetEnt * 2);
   }
 
-  // Personagem — inset relativo à hitbox (menor)
   const insetP = HITBOX_OFFSET * s;
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
@@ -156,13 +149,15 @@ export function desenhar() {
     desenharLetreiro(ctx, ip.texto, alvoX, alvoY, ts);
   }
 
-  const local = estado.pontosLocais[estado.nomeMapaArquivo] || 0;
+  const bk = estado.blocoKeyAtual;
+  const local = estado.pontosLocais[bk] || 0;
+  const metaLocal = estado.metasLocais[bk] || 0;
   const regional = estado.pontosRegionais[estado.nomeMapaArquivo] || 0;
   const metaRegional = estado.metasRegionais[estado.nomeMapaArquivo] || 0;
   const acertos = contarAcertosFixos();
 
   document.getElementById('hud').textContent =
-    `${estado.nomeMapa} | ❤️${estado.vida}/${estado.vidaMax} | 🏆${acertos} | ⭐${estado.pontuacao.toFixed(1)} | +${local}/${estado.metaLocal} | ÷${regional}/${metaRegional} | $${estado.pontosGlobais}/${estado.metaGlobal}`;
+    `${estado.nomeMapa} | ❤️${estado.vida}/${estado.vidaMax} | 🏆${acertos} | ⭐${estado.pontuacao.toFixed(1)} | +${local}/${metaLocal} | ÷${regional}/${metaRegional} | $${estado.pontosGlobais}/${estado.metaGlobal}`;
 }
 
 export function esconderLoading() {
