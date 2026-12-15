@@ -1,3 +1,7 @@
+// ============================================================
+// parser.js — leitura de .txt
+// ============================================================
+
 import { estado, sessao, dadosJogo } from './estado.js';
 
 const CHAVES_SER = ['1','2','3','4','5','6','7','8','9','0','&'];
@@ -24,7 +28,8 @@ export function parseMetadados(texto) {
     if (chaveAtual !== null) { dados[chaveAtual] = buffer.join('\n').trim(); buffer = []; }
   };
   for (const linha of linhas) {
-    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/);
+    // 👇 _ adicionado para aceitar META_LOCAL, META_REGIONAL, META_GLOBAL
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&_]+):\s*(.*)$/);
     if (m) { flush(); chaveAtual = m[1].toUpperCase(); if (m[2].trim()) buffer.push(m[2]); continue; }
     if (linha.trim() === '') continue;
     if (chaveAtual) buffer.push(linha);
@@ -52,9 +57,6 @@ export async function carregarDadosJogo(pasta) {
   }
 }
 
-// ------------------------------------------------------------
-// MAPA
-// ------------------------------------------------------------
 export function parseMapa(texto) {
   const linhas = texto.split('\n').map(l => l.replace(/\r$/, ''));
   const mapa = [];
@@ -67,11 +69,10 @@ export function parseMapa(texto) {
   const flush = () => {
     if (chaveAtual !== null) {
       const valor = bufferMetadado.join('\n').trim();
-      // Seres guardam em array (múltiplas instâncias)
       if (CHAVES_SER.includes(chaveAtual)) {
         if (!metadadosListas[chaveAtual]) metadadosListas[chaveAtual] = [];
         metadadosListas[chaveAtual].push(valor);
-        metadados[chaveAtual] = metadadosListas[chaveAtual][0];   // compat
+        metadados[chaveAtual] = metadadosListas[chaveAtual][0];
       } else {
         if (metadados[chaveAtual]) {
           metadados[chaveAtual] += '\n' + valor;
@@ -84,7 +85,8 @@ export function parseMapa(texto) {
   };
 
   for (const linha of linhas) {
-    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&]+):\s*(.*)$/);
+    // 👇 _ adicionado — essencial para META_LOCAL / META_REGIONAL / META_GLOBAL
+    const m = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&_]+):\s*(.*)$/);
     if (m) {
       emMetadados = true;
       flush();
@@ -108,7 +110,6 @@ export function parseMapa(texto) {
 
   const id = (metadados['ID'] || metadados['TÍTULO'] || '?').trim();
 
-  // Fala de portal: usa metadado da própria letra (A:, B:...)
   return {
     linhas: mapa,
     largura: larguraMax,
@@ -127,21 +128,43 @@ export function dividirBlocos(texto) {
     .filter(b => b.length > 0);
 }
 
-export async function carregarMapaArquivo(nome) {
+export async function carregarMapaArquivo(nome, opcoes = {}) {
   if (estado.cacheMapas[nome]) return estado.cacheMapas[nome];
+
   const url = `${caminhoJogo()}/mapas/${nome}.txt`;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`Mapa não encontrado: ${url}`);
-  const texto = await r.text();
-  const blocos = dividirBlocos(texto);
-  if (blocos.length === 0) throw new Error(`Mapa vazio: ${url}`);
-  const mapas = blocos.map(b => parseMapa(b));
-  const principal = mapas[0];
-  const porId = {};
-  for (const m of mapas) { porId[m.id] = m; porId[m.titulo] = m; }
-  const resultado = { principal, porId, todos: mapas };
-  estado.cacheMapas[nome] = resultado;
-  return resultado;
+  const timeoutMs = opcoes.timeoutMs || 8000;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const r = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (!r.ok) throw new Error(`Mapa não encontrado: ${url} (HTTP ${r.status})`);
+    const texto = await r.text();
+
+    const blocos = dividirBlocos(texto);
+    if (blocos.length === 0) throw new Error(`Mapa vazio: ${url}`);
+
+    const mapas = blocos.map(b => parseMapa(b));
+    const principal = mapas[0];
+
+    const porId = {};
+    for (const m of mapas) {
+      porId[m.id] = m;
+      porId[m.titulo] = m;
+    }
+
+    const resultado = { principal, porId, todos: mapas };
+    estado.cacheMapas[nome] = resultado;
+    return resultado;
+  } catch (e) {
+    clearTimeout(timeoutId);
+    if (e.name === 'AbortError') {
+      throw new Error(`Tempo esgotado (${timeoutMs}ms) ao carregar ${nome}.txt`);
+    }
+    throw e;
+  }
 }
 
 export async function contarFragmentosGlobais() {
@@ -150,7 +173,7 @@ export async function contarFragmentosGlobais() {
   for (const nomeArq of nomesMapas) {
     try {
       const nome = nomeArq.replace(/\.txt$/i, '');
-      const pack = await carregarMapaArquivo(nome);
+      const pack = await carregarMapaArquivo(nome, { timeoutMs: 3000 });
       for (const bloco of pack.todos) {
         for (const linha of bloco.linhas) {
           for (const cel of linha) { if (cel === '$') total++; }
@@ -161,9 +184,6 @@ export async function contarFragmentosGlobais() {
   return total;
 }
 
-// ------------------------------------------------------------
-// PERGUNTA — herda TEXTO: e ITEM:, captura FALA: do topo
-// ------------------------------------------------------------
 function extrairFalaTopo(texto) {
   const linhas = texto.split('\n');
   let emFala = false;
@@ -172,7 +192,7 @@ function extrairFalaTopo(texto) {
   for (const linha of linhas) {
     if (/^FALA:\s*$/i.test(linha.trim())) { emFala = true; continue; }
     if (emFala) {
-      if (/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]+\s*:/.test(linha.trim())) { emFala = false; corpo.push(linha); continue; }
+      if (/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9_&]+\s*:/.test(linha.trim())) { emFala = false; corpo.push(linha); continue; }
       falaLinhas.push(linha);
       continue;
     }
@@ -207,7 +227,7 @@ export function parsePergunta(texto) {
         alternativas.push({ prefixo: mAlt[1].toLowerCase(), texto: mAlt[2].trim() });
         continue;
       }
-      const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ]+):\s*(.*)$/);
+      const mMeta = linha.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9_]+):\s*(.*)$/);
       if (mMeta) {
         flush(); chaveAtual = mMeta[1].toUpperCase();
         if (mMeta[2].trim()) buffer.push(mMeta[2]);
@@ -254,15 +274,16 @@ export async function carregarPerguntasLetra(letra) {
   } catch (e) { console.error(e); return null; }
 }
 
-// ------------------------------------------------------------
-// MINI-QUIZ (pasta miniquiz/)
-// ------------------------------------------------------------
 let listaMiniQuizCache = null;
 export async function descobrirMiniQuiz() {
   if (listaMiniQuizCache) return listaMiniQuizCache;
   const nomesArquivos = await lerIndice(`${caminhoJogo()}/miniquiz/index.txt`);
-  listaMiniQuizCache = nomesArquivos.map(nomeArq => ({ id: nomeArq.replace(/\.txt$/i, '') }));
-  return listaMiniQuizCache;
+  const DESAFIOS_IDS = ['7', '8', '9', '0', 'chefe'];
+  const ids = nomesArquivos
+    .map(nomeArq => ({ id: nomeArq.replace(/\.txt$/i, '') }))
+    .filter(it => !DESAFIOS_IDS.includes(it.id));
+  listaMiniQuizCache = ids;
+  return ids;
 }
 
 export async function carregarMiniQuizArquivo(id) {
@@ -279,9 +300,6 @@ export async function carregarMiniQuizArquivo(id) {
   } catch (e) { console.error(e); return null; }
 }
 
-// ------------------------------------------------------------
-// DESAFIO (pasta desafios/)
-// ------------------------------------------------------------
 export async function carregarDesafioArquivo(id) {
   const chave = `desafio_${id}`;
   if (estado.cachePerguntas[chave]) return estado.cachePerguntas[chave];
