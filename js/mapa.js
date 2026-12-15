@@ -440,3 +440,27 @@ export function atualizarBarreirasGlobais() {
   for (const nomeArq in estado.cacheMapas) {
     const pack = estado.cacheMapas[nomeArq];
     for (const bloco of pack.todos) {
+      for (let lin = 0; lin < bloco.linhas.length; lin++) {
+        for (let col = 0; col < bloco.linhas[lin].length; col++) {
+          if (bloco.linhas[lin][col] === '§') { bloco.linhas[lin][col] = '.'; removeu++; }
+        }
+      }
+    }
+  }
+  for (let lin = 0; lin < estado.mapa.length; lin++) {
+    for (let col = 0; col < estado.mapa[lin].length; col++) {
+      if (estado.mapa[lin][col] === '§') { estado.mapa[lin][col] = '.'; removeu++; }
+    }
+  }
+  return removeu;
+}
+
+export function destruirBarreiraAdjacente(lin, col) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dl, dc] of dirs) {
+    const nl = lin + dl, nc = col + dc;
+    if (nl < 0 || nl >= estado.mapa.length) continue;
+    if (nc < 0 || nc >= estado.mapa[nl].length) continue;
+    if (estado.mapa[nl][nc] === '*') estado.mapa[nl][nc] = '.';
+  }
+}
