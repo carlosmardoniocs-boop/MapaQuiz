@@ -52,6 +52,14 @@ function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
   return Infinity;
 }
 
+// NPC para se o jogador está exatamente no próximo passo
+function proximoPassoBloqueadoPorJogador(ini, dx, dy) {
+  const nx = ini.x + dx;
+  const ny = ini.y + dy;
+  const p = estado.personagem;
+  return Math.hypot((nx + TILE/2) - (p.x + TILE/2), (ny + TILE/2) - (p.y + TILE/2)) < TILE * 0.9;
+}
+
 function moverPatrulha(ini) {
   if (!ini.patrulhaDestino || ini.fixo) { ini.estado = 'parado'; return; }
   const vaiParaPatrulha = ini.fasePatrulha === 'ida';
@@ -69,14 +77,21 @@ function moverPatrulha(ini) {
   let dx = 0, dy = 0;
   if (Math.abs(diffX) > Math.abs(diffY)) dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
   else dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
+
+  // Se o jogador está exatamente no próximo passo, para e espera
+  if (proximoPassoBloqueadoPorJogador(ini, dx, dy)) {
+    ini.stuckFrames = (ini.stuckFrames || 0) + 1;
+    return;
+  }
+
   moverInimigoPixel(ini, dx, dy);
   if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
     if (dx !== 0 && Math.abs(diffY) > 0.5) {
       const dyAlt = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
-      moverInimigoPixel(ini, 0, dyAlt);
+      if (!proximoPassoBloqueadoPorJogador(ini, 0, dyAlt)) moverInimigoPixel(ini, 0, dyAlt);
     } else if (dy !== 0 && Math.abs(diffX) > 0.5) {
       const dxAlt = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
-      moverInimigoPixel(ini, dxAlt, 0);
+      if (!proximoPassoBloqueadoPorJogador(ini, dxAlt, 0)) moverInimigoPixel(ini, dxAlt, 0);
     }
     if (Math.abs(ini.x - oldX) < 0.1 && Math.abs(ini.y - oldY) < 0.1) {
       ini.stuckFrames = (ini.stuckFrames || 0) + 1;
@@ -262,12 +277,20 @@ async function tentarPortalExterno(letra) {
   await usarPortalExterno(letra);
 }
 
+// INTRO do mapa (mostrada na primeira vez que entra no bloco)
+async function mostrarIntroSeNecessario() {
+  const intro = estado.metadados['INTRO'];
+  if (!intro) return;
+  const chave = `${estado.nomeMapaArquivo}_${estado.blocoAtual?.titulo || ''}`;
+  if (estado.introsVistas.has(chave)) return;
+  estado.introsVistas.add(chave);
+  await mostrarFala(intro);
+}
+
 function atualizar() {
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
 
-  // Guarda contra NaN (evita travar loop)
   if (!Number.isFinite(estado.personagem.x) || !Number.isFinite(estado.personagem.y)) {
-    console.error('[main] personagem NaN — resetando para spawn');
     const spawn = encontrarArroba() || { lin: 1, col: 1 };
     estado.personagem.x = spawn.col * TILE;
     estado.personagem.y = spawn.lin * TILE;
@@ -450,6 +473,7 @@ export async function iniciarJogoComSessao(pasta) {
     estado.inimigosDerrotados = new Set(save.inimigosDerrotados || []);
     estado.inscricoesVistas = new Set(save.inscricoesVistas || []);
     estado.portaisFalados = new Set(save.portaisFalados || []);
+    estado.introsVistas = new Set(save.introsVistas || []);
     estado.tempoInicio = Date.now() - (save.tempoJogadoMs || 0);
     estado.respondidasPorLetra = {};
     for (const [letra, arr] of Object.entries(save.respondidasPorLetra || {})) {
@@ -492,6 +516,7 @@ export async function iniciarJogoComSessao(pasta) {
       atualizarBarreirasGlobais();
       esconderLoading();
       if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
+      mostrarIntroSeNecessario().catch(console.error);
     } catch (e) {
       console.error('Erro ao retomar save:', e);
       mostrarErro('Erro ao retomar: ' + e.message);
@@ -509,6 +534,7 @@ export async function iniciarJogoComSessao(pasta) {
   estado.inimigosDerrotados = new Set();
   estado.inscricoesVistas = new Set();
   estado.portaisFalados = new Set();
+  estado.introsVistas = new Set();
 
   const totalReal = await contarFragmentosGlobais();
   if (dadosJogo.pontos > 0 && totalReal !== dadosJogo.pontos) {
@@ -534,6 +560,9 @@ export async function iniciarJogoComSessao(pasta) {
     esconderLoading();
     if (!loopIniciado) { loopIniciado = true; requestAnimationFrame(loop); }
     salvarSave();
+
+    // Mostra o INTRO do primeiro mapa (se houver) — usa X para avançar
+    mostrarIntroSeNecessario().catch(console.error);
   } catch (e) {
     console.error(e);
     mostrarErro(e.message);
