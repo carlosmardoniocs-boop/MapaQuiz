@@ -1,3 +1,7 @@
+// ============================================================
+// transicao.js — portais + overlay + regra restrita
+// ============================================================
+
 import {
   estado, sessao, dadosJogo, TILE,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS
@@ -81,7 +85,7 @@ export function mostrarErroLoading(msg) {
   });
 }
 
-// ---------- Toast flutuante (usado em main.js) ----------
+// ---------- Toast flutuante ----------
 let _toast = null;
 let _toastTimer = null;
 let _toastStyleInjected = false;
@@ -120,6 +124,9 @@ export function mostrarToast(msg, tipo = 'erro', duracaoMs = 6000) {
   _toastTimer = setTimeout(() => { if (_toast) _toast.style.display = 'none'; }, duracaoMs);
 }
 
+// ------------------------------------------------------------
+// Transição
+// ------------------------------------------------------------
 export async function transicionar(fn) {
   if (estado.emTransicao) return false;
   estado.emTransicao = true;
@@ -220,21 +227,44 @@ function primeiroChaoLivre() {
   return null;
 }
 
+// ------------------------------------------------------------
+// CORRIGIDO: usa CENTRO do personagem para detectar tile do portal
+// ------------------------------------------------------------
 function moverParaForaDePortal(rx, ry) {
-  const col = Math.floor(rx / TILE);
-  const lin = Math.floor(ry / TILE);
+  const cx = rx + TILE / 2;
+  const cy = ry + TILE / 2;
+  const col = Math.floor(cx / TILE);
+  const lin = Math.floor(cy / TILE);
   const simb = estado.mapa[lin]?.[col];
-  if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) return { rx, ry };
+  if (!simb || (!PORTAIS_EXTERNOS.includes(simb) && !PORTAIS_INTERNOS.includes(simb))) {
+    return { rx, ry };
+  }
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   for (const [dl, dc] of dirs) {
     const nl = lin + dl, nc = col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-    if (estado.mapa[nl][nc] === '.') return { rx: nc * TILE, ry: nl * TILE };
+    if (estado.mapa[nl][nc] === '.') {
+      // Posição alinhada no novo tile (canto superior esquerdo)
+      return { rx: nc * TILE, ry: nl * TILE };
+    }
   }
   return { rx, ry };
 }
 
+// ------------------------------------------------------------
+// CORRIGIDO: tileAnterior baseado no CENTRO do personagem
+// ------------------------------------------------------------
+function tileDoCentro(rx, ry) {
+  return {
+    lin: Math.floor((ry + TILE / 2) / TILE),
+    col: Math.floor((rx + TILE / 2) / TILE),
+  };
+}
+
+// ------------------------------------------------------------
+// PORTAIS
+// ------------------------------------------------------------
 export function destinoDoPortal(letra) {
   const m = estado.metadados;
   const portais = m['PORTAIS'] || m['Portais'] || m['portais'] || '';
@@ -255,7 +285,7 @@ async function retornarViaPortal() {
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(retorno.mapa);
     atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
-    aplicarMapa(pack.principal, retorno.mapa);  // 👈 nomeArquivo correto
+    aplicarMapa(pack.principal, retorno.mapa);
     estado.nomeMapaArquivo = retorno.mapa;
     estado.nomeMapa = pack.principal.titulo;
 
@@ -267,8 +297,10 @@ async function retornarViaPortal() {
       rx = spawn.col * TILE;
       ry = spawn.lin * TILE;
     }
-    estado.personagem.x = rx; estado.personagem.y = ry;
-    estado.tileAnterior = { lin: Math.floor(ry / TILE), col: Math.floor(rx / TILE) };
+    estado.personagem.x = rx;
+    estado.personagem.y = ry;
+    // CORRIGIDO: tileAnterior pelo centro
+    estado.tileAnterior = tileDoCentro(rx, ry);
     estado.portalAtivo = null;
   });
 }
@@ -280,7 +312,7 @@ async function entrarNoMapa(destino, letra) {
   await transicionar(async () => {
     const pack = await carregarMapaArquivo(destino);
     atualizarLoading(`Preparando "${pack.principal.titulo}"...`);
-    aplicarMapa(pack.principal, destino);  // 👈 nomeArquivo correto
+    aplicarMapa(pack.principal, destino);
     estado.nomeMapaArquivo = destino;
     estado.nomeMapa = pack.principal.titulo;
 
@@ -296,24 +328,28 @@ async function entrarNoMapa(destino, letra) {
   });
 }
 
+// ------------------------------------------------------------
+// REGRA RESTRITA: sem PORTAIS declarado, portal não funciona
+// ------------------------------------------------------------
 export async function usarPortalExterno(letra) {
-  const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
   const declarado = destinoDoPortal(letra);
-  let ehRetorno = false;
 
-  if (declarado) {
-    if (topo && topo.mapa === declarado) ehRetorno = true;
-  } else {
-    const destinoLegacy = `mapa_${letra}`;
-    if (estado.nomeMapaArquivo === destinoLegacy && topo) ehRetorno = true;
-    if (estado.nomeMapaArquivo === destinoLegacy && !topo) ehRetorno = true;
+  // NOVA REGRA: portal só funciona se o destino estiver declarado
+  if (!declarado) {
+    console.warn(`[portal ${letra}] sem destino declarado em PORTAIS: — portal inativo`);
+    return;
   }
 
+  const topo = estado.pilhaRetorno[estado.pilhaRetorno.length - 1];
+  const ehRetorno = topo && topo.mapa === declarado;
+
   if (ehRetorno) return await retornarViaPortal();
-  const destino = declarado || `mapa_${letra}`;
-  return await entrarNoMapa(destino, letra);
+  return await entrarNoMapa(declarado, letra);
 }
 
+// ------------------------------------------------------------
+// PORTAL INTERNO
+// ------------------------------------------------------------
 function blocoTemLetra(bloco, letra) {
   for (const linha of bloco.linhas) {
     for (const c of linha) if (c === letra) return true;
@@ -346,7 +382,7 @@ export async function entrarPortalInterno(letra) {
   mostrarLoading(`🚪 ${letra} → "${bloco.titulo}"`);
 
   await transicionar(async () => {
-    aplicarMapa(bloco, estado.nomeMapaArquivo);  // mesmo arquivo
+    aplicarMapa(bloco, estado.nomeMapaArquivo);
     estado.nomeMapa = bloco.titulo;
 
     const spawn = spawnSeguro(letra);
@@ -360,6 +396,36 @@ export async function entrarPortalInterno(letra) {
   });
 }
 
+export async function sairPortalInterno(letra) {
+  if (estado.pilhaRetorno.length === 0) return;
+  const retorno = estado.pilhaRetorno.pop();
+
+  await transicionar(async () => {
+    const pack = await carregarMapaArquivo(retorno.mapa);
+    let bloco = pack.principal;
+    if (retorno.tituloBloco) {
+      for (const b of pack.todos) {
+        if (b.titulo === retorno.tituloBloco) { bloco = b; break; }
+      }
+    }
+    aplicarMapa(bloco, retorno.mapa);
+    estado.nomeMapaArquivo = retorno.mapa;
+    estado.nomeMapa = bloco.titulo;
+
+    let rx = retorno.x, ry = retorno.y;
+    ({ rx, ry } = moverParaForaDePortal(rx, ry));
+
+    estado.personagem.x = rx;
+    estado.personagem.y = ry;
+    // CORRIGIDO
+    estado.tileAnterior = tileDoCentro(rx, ry);
+    estado.portalAtivo = null;
+  });
+}
+
+// ------------------------------------------------------------
+// Finalizar
+// ------------------------------------------------------------
 export function finalizarJogo() {
   estado.concluido = true;
   salvarSave();
