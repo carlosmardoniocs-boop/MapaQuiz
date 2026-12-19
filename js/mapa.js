@@ -3,7 +3,7 @@ import {
   HITBOX, HITBOX_OFFSET, HITBOX_ENT, HITBOX_ENT_OFFSET,
   SIMB, NPCS, MINIONS,
   HP_INIMIGO, RAIO_ATENCAO, PONTOS_MINION,
-  HP_CHEFE_PADRAO, PONTOS_CHEFE_PADRAO, META_REGIONAL_PADRAO
+  HP_CHEFE_PADRAO, PONTOS_CHEFE_PADRAO, META_REGIONAL_PADRAO, SPRITE_CONFIG
 } from './estado.js';
 
 export function larguraMapa() {
@@ -192,31 +192,24 @@ function temApostrofoAdjacente(lin, col) {
   return false;
 }
 
-// ------------------------------------------------------------
-// Extrai metas e atualiza blocoKeyAtual (helper usado por aplicar*)
-// ------------------------------------------------------------
 function aplicarMetas(mapaObj, arq) {
   const tit = mapaObj.titulo || 'principal';
   const bk = `${arq}__${tit}`;
   estado.blocoKeyAtual = bk;
 
-  // META_LOCAL ou META (aceita os dois)
   const metaLocalTxt = mapaObj.metadados['META_LOCAL'] !== undefined
     ? mapaObj.metadados['META_LOCAL']
     : mapaObj.metadados['META'];
   const metaLocal = metaLocalTxt !== undefined ? (parseInt(metaLocalTxt, 10) || 0) : 0;
   estado.metasLocais[bk] = metaLocal;
 
-  // META_REGIONAL — só sobrescreve se declarado
   const metaRegTxt = mapaObj.metadados['META_REGIONAL'];
   if (metaRegTxt !== undefined) {
-    const metaReg = parseInt(metaRegTxt, 10) || 0;
-    estado.metasRegionais[arq] = metaReg;
+    estado.metasRegionais[arq] = parseInt(metaRegTxt, 10) || 0;
   } else if (!(arq in estado.metasRegionais)) {
     estado.metasRegionais[arq] = META_REGIONAL_PADRAO;
   }
 
-  // META_GLOBAL — só sobrescreve se declarado e > 0
   if (mapaObj.metadados['META_GLOBAL']) {
     const mg = parseInt(mapaObj.metadados['META_GLOBAL'], 10);
     if (!isNaN(mg) && mg > 0) estado.metaGlobal = mg;
@@ -225,15 +218,12 @@ function aplicarMetas(mapaObj, arq) {
 
 export function aplicarMapa(mapaObj, nomeArquivo) {
   const arq = nomeArquivo || estado.nomeMapaArquivo;
-
   if (estado.blocoAtual) estado.blocoAtual.linhas = estado.mapa.map(l => l.slice());
   estado.mapa = mapaObj.linhas.map(l => l.slice());
   estado.blocoAtual = mapaObj;
   estado.metadados = mapaObj.metadados;
   estado.metadadosListas = mapaObj.metadadosListas || {};
-
   aplicarMetas(mapaObj, arq);
-
   estado.carregado = true;
   estado.inimigos = [];
   estado.perseguindo = null;
@@ -241,7 +231,6 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
 
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
-
   const contadoresSer = {};
 
   for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -286,6 +275,12 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
         cooldownDesafio: 0, stuckFrames: 0,
         patrulhaDestino: null, caminho: null, waypointIdx: 0, fasePatrulha: 'ida',
         missao: null, chaoOriginal: '.',
+        // Animação
+        direcao: 'down',
+        frameAnim: 0,
+        tempoAnim: 0,
+        seqIdx: 0,
+        movendoEsteFrame: false,
       });
     }
   }
@@ -312,16 +307,18 @@ export function aplicarMapaRetomada(mapaObj, nomeArquivo) {
   estado.blocoAtual = mapaObj;
   estado.metadados = mapaObj.metadados;
   estado.metadadosListas = mapaObj.metadadosListas || {};
-
   aplicarMetas(mapaObj, arq);
-
   estado.carregado = true;
   estado.inimigos = [];
   estado.perseguindo = null;
   derivarPontosPatrulha();
 }
 
+// ------------------------------------------------------------
+// Movimento de entidade: agora seta direcao + movendoEsteFrame
+// ------------------------------------------------------------
 export function moverInimigoPixel(ini, dx, dy) {
+  const oldX = ini.x, oldY = ini.y;
   if (dx !== 0) {
     const nx = ini.x + dx;
     if (!colideInimigoExcluindo(ini, nx, ini.y) && !sobrepoePlayerDemais(nx, ini.y)) ini.x = nx;
@@ -329,6 +326,13 @@ export function moverInimigoPixel(ini, dx, dy) {
   if (dy !== 0) {
     const ny = ini.y + dy;
     if (!colideInimigoExcluindo(ini, ini.x, ny) && !sobrepoePlayerDemais(ini.x, ny)) ini.y = ny;
+  }
+  const moveu = ini.x !== oldX || ini.y !== oldY;
+  if (moveu) {
+    ini.movendoEsteFrame = true;
+    const ddx = ini.x - oldX, ddy = ini.y - oldY;
+    if (Math.abs(ddx) > Math.abs(ddy)) ini.direcao = ddx > 0 ? 'right' : 'left';
+    else if (Math.abs(ddy) > 0.01) ini.direcao = ddy > 0 ? 'down' : 'up';
   }
   sincronizarGrid(ini);
 }
