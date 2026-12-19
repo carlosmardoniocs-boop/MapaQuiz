@@ -1,5 +1,9 @@
-import { estado, sessao, TILE, HITBOX_OFFSET, HITBOX_ENT_OFFSET, CORES, MINIONS, NPCS, SIMB } from './estado.js';
+import {
+  estado, sessao, TILE, HITBOX_OFFSET, HITBOX_ENT_OFFSET, SPRITE_CONFIG,
+  CORES, MINIONS, NPCS, SIMB
+} from './estado.js';
 import { larguraMapa } from './mapa.js';
+import { desenharSprite, spritePersonagem, spriteSer } from './sprites.js';
 
 export function redimensionarCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -119,6 +123,7 @@ export function desenhar() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
+  // Entidades (sprites ou cor)
   const insetEnt = HITBOX_ENT_OFFSET * s;
   for (const ini of estado.inimigos) {
     const iniCX = ini.x + TILE / 2;
@@ -126,15 +131,31 @@ export function desenhar() {
     const perto = ini.tipo === 'npc' && Math.hypot(playerCX - iniCX, playerCY - iniCY) < TILE * 1.5;
     const px = ini.x * s - camX;
     const py = ini.y * s - camY;
-    ctx.fillStyle = corDaEntidade(ini, perto);
-    ctx.fillRect(px + insetEnt, py + insetEnt, ts - insetEnt * 2, ts - insetEnt * 2);
+
+    const spr = spriteSer(ini.simbolo);
+    if (spr) {
+      const direcao = ini.direcao || 'down';
+      const frameAnim = ini.frameAnim ?? SPRITE_CONFIG.idleFrame;
+      desenharSprite(ctx, spr, px, py, ts, direcao, frameAnim);
+    } else {
+      ctx.fillStyle = corDaEntidade(ini, perto);
+      ctx.fillRect(px + insetEnt, py + insetEnt, ts - insetEnt * 2, ts - insetEnt * 2);
+    }
   }
 
+  // Personagem (sprite ou cor)
   const insetP = HITBOX_OFFSET * s;
   const ppx = estado.personagem.x * s - camX;
   const ppy = estado.personagem.y * s - camY;
-  ctx.fillStyle = sessao.corPersonagem || '#3366ff';
-  ctx.fillRect(ppx + insetP, ppy + insetP, ts - insetP * 2, ts - insetP * 2);
+  const sprP = spritePersonagem(sessao.corNome);
+  if (sprP) {
+    const dir = estado.personagem.direcao || 'down';
+    const fr = estado.personagem.frameAnim ?? SPRITE_CONFIG.idleFrame;
+    desenharSprite(ctx, sprP, ppx, ppy, ts, dir, fr);
+  } else {
+    ctx.fillStyle = sessao.corPersonagem || '#3366ff';
+    ctx.fillRect(ppx + insetP, ppy + insetP, ts - insetP * 2, ts - insetP * 2);
+  }
 
   if (estado.interacaoProxima && !estado.perguntaAberta && !estado.desafioAberto && !estado.pausado) {
     const ip = estado.interacaoProxima;
