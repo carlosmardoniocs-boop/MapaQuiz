@@ -21,7 +21,6 @@ export const HITBOX_OFFSET = (TILE - HITBOX) / 2;
 export const HITBOX_ENT = 30;
 export const HITBOX_ENT_OFFSET = (TILE - HITBOX_ENT) / 2;
 
-// Opções de personagem: nome (para o arquivo .png) + cor fallback
 export const OPCOES_PERSONAGEM = [
   { nome: 'azul',     cor: '#3366ff' },
   { nome: 'vermelho', cor: '#ff3333' },
@@ -31,16 +30,18 @@ export const OPCOES_PERSONAGEM = [
   { nome: 'laranja',  cor: '#ff6600' },
 ];
 
-// Compatibilidade: lista de hex
 export const CORES_PERSONAGEM = OPCOES_PERSONAGEM.map(o => o.cor);
 
-// Config do sprite sheet — ajuste aqui se seu layout for diferente
+// Config do sprite sheet
+// 3 colunas × 4 linhas = 12 frames
+// Sequence: 1-2-1-3 (idle, step1, idle, step2) = [0, 1, 0, 2] em 0-indexed
 export const SPRITE_CONFIG = {
   cols: 3,
   rows: 4,
   rowOrder: ['down', 'left', 'right', 'up'],
-  frameMs: 150,     // ms por frame da animação (ajuste o ritmo aqui)
-  idleFrame: 1,     // coluna exibida quando parado
+  frameMs: 150,
+  idleFrame: 0,
+  frameSequence: [0, 1, 0, 2],
 };
 
 export const SIMB = {
@@ -80,7 +81,7 @@ export const estado = {
   nomeMapa: 'mapa_principal',
   nomeMapaArquivo: 'mapa_principal',
   blocoKeyAtual: '?',
-  personagem: { x: 100, y: 100, direcao: 'down', frameAnim: 1, tempoAnim: 0 },
+  personagem: { x: 100, y: 100, direcao: 'down', frameAnim: 0, tempoAnim: 0, seqIdx: 0 },
   pontuacao: 0,
   vida: VIDA_INICIAL,
   vidaMax: VIDA_INICIAL,
@@ -164,4 +165,5 @@ export function reiniciarVida() {
   estado.personagem.direcao = 'down';
   estado.personagem.frameAnim = SPRITE_CONFIG.idleFrame;
   estado.personagem.tempoAnim = 0;
+  estado.personagem.seqIdx = 0;
 }
