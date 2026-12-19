@@ -2,7 +2,7 @@ import {
   estado, sessao, dadosJogo, TILE, VELOCIDADE, VELOCIDADE_INIMIGO,
   VELOCIDADE_RETORNO, VELOCIDADE_PATRULHA, PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS,
-  RAIO_FALA_CHEFE, reiniciarVida
+  RAIO_FALA_CHEFE, SPRITE_CONFIG, OPCOES_PERSONAGEM, reiniciarVida
 } from './estado.js';
 import { carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais } from './parser.js';
 import {
@@ -15,6 +15,7 @@ import { usarPortalExterno, entrarPortalInterno, finalizarJogo, mostrarToast } f
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
+import { carregarSprites } from './sprites.js';
 
 let loopIniciado = false;
 let navLock = false;
@@ -147,6 +148,25 @@ function moverInimigos() {
   }
 }
 
+// ------------------------------------------------------------
+// Animação: atualiza frame de cada entidade conforme movimento
+// ------------------------------------------------------------
+function atualizarAnimacoes() {
+  for (const ini of estado.inimigos) {
+    if (ini.movendoEsteFrame) {
+      ini.tempoAnim = (ini.tempoAnim || 0) + 16;
+      if (ini.tempoAnim >= SPRITE_CONFIG.frameMs) {
+        ini.tempoAnim -= SPRITE_CONFIG.frameMs;
+        ini.frameAnim = ((ini.frameAnim || 0) + 1) % SPRITE_CONFIG.cols;
+      }
+    } else {
+      ini.frameAnim = SPRITE_CONFIG.idleFrame;
+      ini.tempoAnim = 0;
+    }
+    ini.movendoEsteFrame = false;
+  }
+}
+
 function atualizarInteracaoProxima() {
   estado.interacaoProxima = null;
   if (!estado.carregado || estado.emTransicao || estado.perguntaAberta || estado.desafioAberto || estado.pausado) return;
@@ -178,11 +198,6 @@ function atualizarInteracaoProxima() {
   }
 }
 
-// ------------------------------------------------------------
-// VERIFICA BARREIRAS APROXIMÁVEIS
-// Só remove se quota atingida E jogador adjacente.
-// Antes de remover, mostra inscrição (se houver e não vista).
-// ------------------------------------------------------------
 async function verificarBarreirasAproximaveis() {
   if (estado.perguntaAberta || estado.desafioAberto || estado.emTransicao) return;
   const player = tileAtual();
@@ -199,7 +214,6 @@ async function verificarBarreirasAproximaveis() {
     const ehBarreira = (simb === ':' || simb === '%' || simb === '§');
     if (!ehBarreira) continue;
 
-    // Checa quota
     let quotaMet = false;
     if (simb === ':') {
       const meta = estado.metasLocais[estado.blocoKeyAtual] || 0;
@@ -212,21 +226,18 @@ async function verificarBarreirasAproximaveis() {
     } else if (simb === '§') {
       quotaMet = estado.metaGlobal > 0 && estado.pontosGlobais >= estado.metaGlobal;
     }
-
     if (!quotaMet) continue;
 
-    // Se tem inscrição não vista, mostra primeiro
     const inscricao = obterInscricao();
     if (inscricao) {
       const chave = `${estado.nomeMapaArquivo}_${nl}_${nc}`;
       if (!estado.inscricoesVistas.has(chave)) {
         estado.inscricoesVistas.add(chave);
         await mostrarFala(inscricao);
-        return; // próximo frame checa de novo
+        return;
       }
     }
 
-    // Remove as barreiras do escopo
     if (simb === ':') {
       for (let lin = 0; lin < estado.mapa.length; lin++) {
         for (let col = 0; col < estado.mapa[lin].length; col++) {
@@ -295,16 +306,13 @@ async function verificarInimigos() {
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' || ini.fixo) continue;
     if (ini.estado === 'retornando') continue;
-
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
     if ((ini.estado === 'parado' || ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') && bfs <= ini.raio) {
       ini.estado = 'perseguindo';
       estado.perseguindo = ini;
     }
-
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
-
     if (ini.estado === 'perseguindo' && !ini.falaDisparada && ini.falaPropria && pixelDist < TILE * 1.15) {
       ini.falaDisparada = true;
       await mostrarFala(ini.falaPropria);
@@ -316,7 +324,6 @@ async function verificarInimigos() {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
     if (ini.cooldownDesafio && performance.now() < ini.cooldownDesafio) continue;
-
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
     if (pixelDist < TILE * 1.05) {
@@ -340,18 +347,15 @@ async function verificarInimigos() {
 function coletarLocal(lin, col) {
   estado.mapa[lin][col] = '.';
   const bk = estado.blocoKeyAtual;
-  const atual = estado.pontosLocais[bk] || 0;
-  estado.pontosLocais[bk] = atual + 1;
+  estado.pontosLocais[bk] = (estado.pontosLocais[bk] || 0) + 1;
   estado.pontuacao += 0.2;
-  // NÃO remove barreira imediatamente — só ao aproximar
   salvarSave();
 }
 
 function coletarRegional(lin, col) {
   estado.mapa[lin][col] = '.';
   const arq = estado.nomeMapaArquivo;
-  const atual = estado.pontosRegionais[arq] || 0;
-  estado.pontosRegionais[arq] = atual + 1;
+  estado.pontosRegionais[arq] = (estado.pontosRegionais[arq] || 0) + 1;
   estado.pontuacao += 0.3;
   salvarSave();
 }
@@ -406,15 +410,30 @@ function atualizar() {
     if (!colideComParede(estado.personagem.x, ny)) { estado.personagem.y = ny; moveu = true; }
   }
 
+  // Animação do jogador
   if (moveu) {
+    if (Math.abs(vx) > Math.abs(vy)) {
+      estado.personagem.direcao = vx > 0 ? 'right' : 'left';
+    } else if (vy !== 0) {
+      estado.personagem.direcao = vy > 0 ? 'down' : 'up';
+    }
+    estado.personagem.tempoAnim = (estado.personagem.tempoAnim || 0) + 16;
+    if (estado.personagem.tempoAnim >= SPRITE_CONFIG.frameMs) {
+      estado.personagem.tempoAnim -= SPRITE_CONFIG.frameMs;
+      estado.personagem.frameAnim = ((estado.personagem.frameAnim || 0) + 1) % SPRITE_CONFIG.cols;
+    }
     estado.passos++;
     if (estado.passos >= PASSOS_POR_MINQUIZ) {
       estado.passos = 0;
       if (Math.random() < CHANCE_MINQUIZ * PASSOS_POR_MINQUIZ) { dispararMiniQuiz(); return; }
     }
+  } else {
+    estado.personagem.frameAnim = SPRITE_CONFIG.idleFrame;
+    estado.personagem.tempoAnim = 0;
   }
 
   moverInimigos();
+  atualizarAnimacoes();
 
   const tile = tileAtual();
   if (!Number.isFinite(tile.lin) || !Number.isFinite(tile.col)) return;
@@ -558,13 +577,23 @@ export async function iniciarJogoComSessao(pasta) {
   dadosJogo.falas = dados.falas;
 
   if (retomando) {
-    sessao.corPersonagem = save.corPersonagem || sessao.corPersonagem;
+    // Restaura personagem escolhido
+    if (save.corNome) {
+      sessao.corNome = save.corNome;
+      const op = OPCOES_PERSONAGEM.find(o => o.nome === save.corNome);
+      sessao.corPersonagem = op ? op.cor : '#3366ff';
+    } else {
+      sessao.corPersonagem = save.corPersonagem || '#3366ff';
+      const op = OPCOES_PERSONAGEM.find(o => o.cor === save.corPersonagem);
+      sessao.corNome = op ? op.nome : OPCOES_PERSONAGEM[0].nome;
+    }
+
     estado.vida = save.vida; estado.vidaMax = save.vidaMax;
     estado.pontuacao = save.pontuacao;
     estado.pontosLocais = save.pontosLocais || {};
-    estado.metasLocais = {}; // re-extraído do .txt
+    estado.metasLocais = {};
     estado.pontosRegionais = save.pontosRegionais || {};
-    estado.metasRegionais = {}; // re-extraído do .txt
+    estado.metasRegionais = {};
     estado.pontosGlobais = save.pontosGlobais;
     estado.metaGlobal = save.metaGlobal;
     estado.respondidas = new Set(save.respondidas || []);
@@ -594,6 +623,9 @@ export async function iniciarJogoComSessao(pasta) {
       }
       estado.personagem.x = save.personagem.x;
       estado.personagem.y = save.personagem.y;
+      estado.personagem.direcao = 'down';
+      estado.personagem.frameAnim = SPRITE_CONFIG.idleFrame;
+      estado.personagem.tempoAnim = 0;
       bloco.linhas = save.mapaModificado.map(l => l.slice());
       aplicarMapaRetomada(bloco, save.mapaAtual);
       estado.nomeMapaArquivo = save.mapaAtual;
@@ -605,6 +637,9 @@ export async function iniciarJogoComSessao(pasta) {
         chaoOriginal: ini.chaoOriginal || '.',
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
+        direcao: 'down',
+        frameAnim: SPRITE_CONFIG.idleFrame,
+        tempoAnim: 0,
       }));
       for (const ini of estado.inimigos) {
         if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
@@ -665,4 +700,14 @@ export async function iniciarJogoComSessao(pasta) {
   }
 }
 
-telaInicial();
+// ------------------------------------------------------------
+// Bootstrap: carrega sprites antes de mostrar o menu
+// ------------------------------------------------------------
+(async function bootstrap() {
+  try {
+    await carregarSprites();
+  } catch (e) {
+    console.warn('[sprites] erro no bootstrap:', e);
+  }
+  telaInicial();
+})();
