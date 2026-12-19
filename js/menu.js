@@ -1,4 +1,4 @@
-import { sessao, OPCOES_PERSONAGEM, SPRITE_CONFIG, estado } from './estado.js';
+import { sessao, OPCOES_PERSONAGEM, SPRITE_CONFIG } from './estado.js';
 import { lerIndice, carregarDadosJogo } from './parser.js';
 import { temSave, apagarSave, listarSaves } from './save.js';
 import { spritePersonagem } from './sprites.js';
@@ -54,60 +54,48 @@ function calcularNota(acertos, questoes) {
 export function telaInicial() {
   mostrarMenu();
   const m = menuDiv();
-
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = 'MapaQuiz';
   m.appendChild(titulo);
-
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
   sub.textContent = 'Bem-vindo!';
   m.appendChild(sub);
-
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
-
   const btnAluno = document.createElement('button');
   btnAluno.className = 'menu-item';
   btnAluno.innerHTML = '👨‍🎓 Aluno<span class="subtitulo">Entrar como aluno</span>';
   btnAluno.addEventListener('click', telaTurmas);
   lista.appendChild(btnAluno);
-
   const btnProf = document.createElement('button');
   btnProf.className = 'menu-item';
   btnProf.innerHTML = '👨‍🏫 Professor<span class="subtitulo">Painel de resultados</span>';
   btnProf.addEventListener('click', telaProfessor);
   lista.appendChild(btnProf);
-
   m.appendChild(lista);
 }
 
 async function telaProfessor() {
   mostrarMenu();
   const m = menuDiv();
-
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = 'Painel do Professor';
   m.appendChild(titulo);
-
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
   sub.textContent = 'Resultados dos alunos';
   m.appendChild(sub);
-
   const lista = document.createElement('div');
   lista.className = 'menu-lista professor-lista';
   m.appendChild(lista);
-
   const carregando = document.createElement('div');
   carregando.className = 'menu-info';
   carregando.textContent = 'Carregando…';
   lista.appendChild(carregando);
-
   const saves = listarSaves();
-
   if (saves.length === 0) {
     lista.innerHTML = '';
     const vazio = document.createElement('div');
@@ -118,45 +106,33 @@ async function telaProfessor() {
     const cacheJogos = {};
     const pastasUnicas = [...new Set(saves.map(s => s.jogo))];
     for (const pasta of pastasUnicas) {
-      try {
-        cacheJogos[pasta] = await carregarDadosJogo(pasta);
-      } catch {
-        cacheJogos[pasta] = { nome: pasta, questoes: 0 };
-      }
+      try { cacheJogos[pasta] = await carregarDadosJogo(pasta); }
+      catch { cacheJogos[pasta] = { nome: pasta, questoes: 0 }; }
     }
-
     lista.innerHTML = '';
-
     const porTurma = {};
     for (const s of saves) {
       const t = s.turma || 'Sem turma';
       if (!porTurma[t]) porTurma[t] = [];
       porTurma[t].push(s);
     }
-
-    for (const t in porTurma) {
-      porTurma[t].sort((a, b) => (a.aluno || '').localeCompare(b.aluno || ''));
-    }
-
+    for (const t in porTurma) porTurma[t].sort((a, b) => (a.aluno || '').localeCompare(b.aluno || ''));
     for (const turma in porTurma) {
       const secao = document.createElement('div');
       secao.className = 'professor-turma-titulo';
       secao.textContent = `📚 ${turma}`;
       lista.appendChild(secao);
-
       for (const save of porTurma[turma]) {
         const dados = cacheJogos[save.jogo] || { nome: save.jogo, questoes: 0 };
         lista.appendChild(criarCardAluno(save, dados));
       }
     }
-
     const btnCSV = document.createElement('button');
     btnCSV.className = 'menu-botao-voltar professor-btn-csv';
     btnCSV.textContent = '📥 Exportar CSV';
     btnCSV.addEventListener('click', () => exportarCSV(saves, cacheJogos));
     m.appendChild(btnCSV);
   }
-
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
   btnVoltar.textContent = '← Voltar';
@@ -172,7 +148,6 @@ function criarCardAluno(save, dados) {
   const tempoStr = formatarTempo(save.tempoJogadoMs);
   const dataStr = formatarData(save.ultimaAtualizacao || save.criadoEm);
   const status = save.concluido ? '✅ Concluído' : '⏳ Em andamento';
-
   const card = document.createElement('div');
   card.className = 'professor-card';
   card.innerHTML = `
@@ -198,18 +173,15 @@ function criarCardAluno(save, dados) {
       <button class="professor-btn-apagar">Apagar</button>
     </div>
   `;
-
   card.querySelector('.professor-btn-detalhes').addEventListener('click', () => {
     mostrarDetalhesAluno(save, dados, acertos, nota, extras);
   });
-
   card.querySelector('.professor-btn-apagar').addEventListener('click', () => {
     if (confirm(`Apagar histórico de ${save.aluno} em "${dados.nome || save.jogo}"?`)) {
       apagarSave(save.aluno, save.jogo, save.turma);
       telaProfessor();
     }
   });
-
   return card;
 }
 
@@ -218,11 +190,9 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
   overlay.className = 'professor-modal';
   const card = document.createElement('div');
   card.className = 'professor-modal-card';
-
   const letras = 'abcdefghijklmno';
   const respondidasSet = new Set(save.respondidas || []);
   const porLetra = save.respondidasPorLetra || {};
-
   let gridHTML = '<div class="professor-letras-grid">';
   for (const letra of letras) {
     let classe;
@@ -232,12 +202,10 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
     gridHTML += `<div class="professor-letra ${classe}">${letra.toUpperCase()}</div>`;
   }
   gridHTML += '</div>';
-
   const derrotados = save.inimigosDerrotados || [];
   const minionsMortos = derrotados.filter(c => c.startsWith('minion_')).length;
   const chefesMortos = derrotados.filter(c => c.startsWith('chefe_')).length;
   const miniQtd = (save.miniquizRespondidas || []).length;
-
   card.innerHTML = `
     <div class="professor-modal-header">
       <div class="professor-modal-nome">${save.aluno}</div>
@@ -271,14 +239,12 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
       <button class="menu-botao-voltar professor-btn-fechar">Fechar</button>
     </div>
   `;
-
   card.querySelector('.professor-btn-fechar').addEventListener('click', () => {
     document.body.removeChild(overlay);
   });
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) document.body.removeChild(overlay);
   });
-
   overlay.appendChild(card);
   document.body.appendChild(overlay);
 }
@@ -288,7 +254,6 @@ function exportarCSV(saves, cacheJogos) {
     'Nome', 'Turma', 'Jogo', 'Nota', 'Acertos', 'Total de Questões',
     'Extras', 'Tempo', 'Data', 'Status'
   ]];
-
   for (const save of saves) {
     const dados = cacheJogos[save.jogo] || { nome: save.jogo, questoes: 0 };
     const acertos = calcularAcertos(save);
@@ -305,11 +270,9 @@ function exportarCSV(saves, cacheJogos) {
       tempoStr, dataStr, status,
     ]);
   }
-
   const csvContent = linhas
     .map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))
     .join('\n');
-
   const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -322,16 +285,13 @@ function exportarCSV(saves, cacheJogos) {
 async function telaTurmas() {
   mostrarMenu();
   const m = menuDiv();
-
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = 'Escolha sua turma';
   m.appendChild(titulo);
-
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
   m.appendChild(lista);
-
   const nomesArquivos = await lerIndice('turmas/index.txt');
   if (nomesArquivos.length === 0) {
     const aviso = document.createElement('div');
@@ -350,7 +310,6 @@ async function telaTurmas() {
       lista.appendChild(btn);
     }
   }
-
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
   btnVoltar.textContent = '← Voltar';
@@ -382,17 +341,14 @@ function telaAlunos(turma) {
   mostrarMenu();
   sessao.turma = turma;
   const m = menuDiv();
-
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = turma.nome;
   m.appendChild(titulo);
-
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
   sub.textContent = 'Escolha seu nome';
   m.appendChild(sub);
-
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
   for (const aluno of turma.alunos) {
@@ -403,7 +359,6 @@ function telaAlunos(turma) {
     lista.appendChild(btn);
   }
   m.appendChild(lista);
-
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
   btnVoltar.textContent = '← Voltar';
@@ -412,19 +367,19 @@ function telaAlunos(turma) {
 }
 
 // ------------------------------------------------------------
-// Personalização — preview com sprite ou cor
+// Preview com canvas 80×80 (bate com .menu-cor 80×80)
 // ------------------------------------------------------------
 function criarPreviewCor(op, selecionada, aoSelecionar) {
   const div = document.createElement('div');
   div.className = 'menu-cor' + (selecionada ? ' selecionada' : '');
   div.style.background = op.cor;
+  div.dataset.nome = op.nome;
 
   const spr = spritePersonagem(op.nome);
   if (spr) {
-    // Sprite: desenha frame idle do "down" num canvas
     const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
+    canvas.width = 80;
+    canvas.height = 80;
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.style.imageRendering = 'pixelated';
@@ -436,9 +391,10 @@ function criarPreviewCor(op, selecionada, aoSelecionar) {
     const row = SPRITE_CONFIG.rowOrder.indexOf('down');
     const sx = col * spr.frameW;
     const sy = row * spr.frameH;
-    ctx.drawImage(spr.img, sx, sy, spr.frameW, spr.frameH, 0, 0, 64, 64);
+    ctx.drawImage(spr.img, sx, sy, spr.frameW, spr.frameH, 0, 0, 80, 80);
 
     div.innerHTML = '';
+    div.style.background = 'rgba(0,0,0,0.15)';
     div.appendChild(canvas);
   }
 
@@ -450,12 +406,10 @@ async function telaPersonalizacao(aluno) {
   mostrarMenu();
   sessao.aluno = aluno;
   const m = menuDiv();
-
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = `Olá, ${aluno}!`;
   m.appendChild(titulo);
-
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
   sub.textContent = 'Escolha seu personagem';
@@ -465,7 +419,6 @@ async function telaPersonalizacao(aluno) {
   cores.className = 'menu-cores';
 
   let nomeSelecionado = sessao.corNome || OPCOES_PERSONAGEM[0].nome;
-  // Se a opção não existe (save antigo), usa a primeira
   if (!OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado)) {
     nomeSelecionado = OPCOES_PERSONAGEM[0].nome;
   }
@@ -483,7 +436,6 @@ async function telaPersonalizacao(aluno) {
       sessao.corPersonagem = opSel.cor;
       atualizarSelecao();
     });
-    div.dataset.nome = op.nome;
     cores.appendChild(div);
   });
 
@@ -508,7 +460,6 @@ async function telaPersonalizacao(aluno) {
     for (const pasta of pastas) {
       const dados = await carregarDadosJogo(pasta);
       if (!dados || !dados.nome) continue;
-
       const temSaveExistente = temSave(aluno, pasta);
       const btn = document.createElement('button');
       btn.className = 'menu-item';
@@ -521,7 +472,6 @@ async function telaPersonalizacao(aluno) {
         iniciarJogo(pasta, false);
       });
       lista.appendChild(btn);
-
       if (temSaveExistente) {
         const btnRec = document.createElement('button');
         btnRec.className = 'menu-botao-voltar';
