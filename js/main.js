@@ -149,7 +149,7 @@ function moverInimigos() {
 }
 
 // ------------------------------------------------------------
-// Animação: atualiza frame de cada entidade conforme movimento
+// Animação: sequência 0-1-0-2 (idle, step1, idle, step2)
 // ------------------------------------------------------------
 function atualizarAnimacoes() {
   for (const ini of estado.inimigos) {
@@ -157,9 +157,11 @@ function atualizarAnimacoes() {
       ini.tempoAnim = (ini.tempoAnim || 0) + 16;
       if (ini.tempoAnim >= SPRITE_CONFIG.frameMs) {
         ini.tempoAnim -= SPRITE_CONFIG.frameMs;
-        ini.frameAnim = ((ini.frameAnim || 0) + 1) % SPRITE_CONFIG.cols;
+        ini.seqIdx = ((ini.seqIdx || 0) + 1) % SPRITE_CONFIG.frameSequence.length;
+        ini.frameAnim = SPRITE_CONFIG.frameSequence[ini.seqIdx];
       }
     } else {
+      ini.seqIdx = 0;
       ini.frameAnim = SPRITE_CONFIG.idleFrame;
       ini.tempoAnim = 0;
     }
@@ -209,7 +211,6 @@ async function verificarBarreirasAproximaveis() {
     const nl = player.lin + dl, nc = player.col + dc;
     if (nl < 0 || nl >= estado.mapa.length) continue;
     if (nc < 0 || nc >= estado.mapa[nl].length) continue;
-
     const simb = estado.mapa[nl][nc];
     const ehBarreira = (simb === ':' || simb === '%' || simb === '§');
     if (!ehBarreira) continue;
@@ -410,7 +411,7 @@ function atualizar() {
     if (!colideComParede(estado.personagem.x, ny)) { estado.personagem.y = ny; moveu = true; }
   }
 
-  // Animação do jogador
+  // Direção + animação
   if (moveu) {
     if (Math.abs(vx) > Math.abs(vy)) {
       estado.personagem.direcao = vx > 0 ? 'right' : 'left';
@@ -420,7 +421,8 @@ function atualizar() {
     estado.personagem.tempoAnim = (estado.personagem.tempoAnim || 0) + 16;
     if (estado.personagem.tempoAnim >= SPRITE_CONFIG.frameMs) {
       estado.personagem.tempoAnim -= SPRITE_CONFIG.frameMs;
-      estado.personagem.frameAnim = ((estado.personagem.frameAnim || 0) + 1) % SPRITE_CONFIG.cols;
+      estado.personagem.seqIdx = ((estado.personagem.seqIdx || 0) + 1) % SPRITE_CONFIG.frameSequence.length;
+      estado.personagem.frameAnim = SPRITE_CONFIG.frameSequence[estado.personagem.seqIdx];
     }
     estado.passos++;
     if (estado.passos >= PASSOS_POR_MINQUIZ) {
@@ -428,6 +430,7 @@ function atualizar() {
       if (Math.random() < CHANCE_MINQUIZ * PASSOS_POR_MINQUIZ) { dispararMiniQuiz(); return; }
     }
   } else {
+    estado.personagem.seqIdx = 0;
     estado.personagem.frameAnim = SPRITE_CONFIG.idleFrame;
     estado.personagem.tempoAnim = 0;
   }
@@ -577,7 +580,6 @@ export async function iniciarJogoComSessao(pasta) {
   dadosJogo.falas = dados.falas;
 
   if (retomando) {
-    // Restaura personagem escolhido
     if (save.corNome) {
       sessao.corNome = save.corNome;
       const op = OPCOES_PERSONAGEM.find(o => o.nome === save.corNome);
@@ -624,8 +626,9 @@ export async function iniciarJogoComSessao(pasta) {
       estado.personagem.x = save.personagem.x;
       estado.personagem.y = save.personagem.y;
       estado.personagem.direcao = 'down';
-      estado.personagem.frameAnim = SPRITE_CONFIG.idleFrame;
+      estado.personagem.frameAnim = 0;
       estado.personagem.tempoAnim = 0;
+      estado.personagem.seqIdx = 0;
       bloco.linhas = save.mapaModificado.map(l => l.slice());
       aplicarMapaRetomada(bloco, save.mapaAtual);
       estado.nomeMapaArquivo = save.mapaAtual;
@@ -638,8 +641,10 @@ export async function iniciarJogoComSessao(pasta) {
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
         direcao: 'down',
-        frameAnim: SPRITE_CONFIG.idleFrame,
+        frameAnim: 0,
         tempoAnim: 0,
+        seqIdx: 0,
+        movendoEsteFrame: false,
       }));
       for (const ini of estado.inimigos) {
         if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
@@ -700,9 +705,6 @@ export async function iniciarJogoComSessao(pasta) {
   }
 }
 
-// ------------------------------------------------------------
-// Bootstrap: carrega sprites antes de mostrar o menu
-// ------------------------------------------------------------
 (async function bootstrap() {
   try {
     await carregarSprites();
