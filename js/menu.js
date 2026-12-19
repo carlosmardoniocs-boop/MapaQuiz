@@ -1,10 +1,7 @@
-// ============================================================
-// menu.js — telas do menu (com painel do professor)
-// ============================================================
-
-import { sessao, CORES_PERSONAGEM } from './estado.js';
+import { sessao, OPCOES_PERSONAGEM, SPRITE_CONFIG, estado } from './estado.js';
 import { lerIndice, carregarDadosJogo } from './parser.js';
 import { temSave, apagarSave, listarSaves } from './save.js';
+import { spritePersonagem } from './sprites.js';
 
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
@@ -20,9 +17,6 @@ export function iniciarJogoUI() {
   gameDiv().style.display = 'flex';
 }
 
-// ------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------
 function formatarTempo(ms) {
   const seg = Math.floor((ms || 0) / 1000);
   const h = Math.floor(seg / 3600);
@@ -57,9 +51,6 @@ function calcularNota(acertos, questoes) {
   return Math.min(10, (acertos / questoes) * 10);
 }
 
-// ------------------------------------------------------------
-// Tela inicial
-// ------------------------------------------------------------
 export function telaInicial() {
   mostrarMenu();
   const m = menuDiv();
@@ -92,9 +83,6 @@ export function telaInicial() {
   m.appendChild(lista);
 }
 
-// ------------------------------------------------------------
-// Painel do Professor
-// ------------------------------------------------------------
 async function telaProfessor() {
   mostrarMenu();
   const m = menuDiv();
@@ -127,7 +115,6 @@ async function telaProfessor() {
     vazio.textContent = 'Nenhum aluno jogou ainda.';
     lista.appendChild(vazio);
   } else {
-    // Cache de dados dos jogos
     const cacheJogos = {};
     const pastasUnicas = [...new Set(saves.map(s => s.jogo))];
     for (const pasta of pastasUnicas) {
@@ -140,7 +127,6 @@ async function telaProfessor() {
 
     lista.innerHTML = '';
 
-    // Agrupa por turma
     const porTurma = {};
     for (const s of saves) {
       const t = s.turma || 'Sem turma';
@@ -148,12 +134,10 @@ async function telaProfessor() {
       porTurma[t].push(s);
     }
 
-    // Ordena alunos por nome
     for (const t in porTurma) {
       porTurma[t].sort((a, b) => (a.aluno || '').localeCompare(b.aluno || ''));
     }
 
-    // Renderiza cada turma
     for (const turma in porTurma) {
       const secao = document.createElement('div');
       secao.className = 'professor-turma-titulo';
@@ -166,7 +150,6 @@ async function telaProfessor() {
       }
     }
 
-    // Botão exportar CSV
     const btnCSV = document.createElement('button');
     btnCSV.className = 'menu-botao-voltar professor-btn-csv';
     btnCSV.textContent = '📥 Exportar CSV';
@@ -192,7 +175,6 @@ function criarCardAluno(save, dados) {
 
   const card = document.createElement('div');
   card.className = 'professor-card';
-
   card.innerHTML = `
     <div class="professor-card-header">
       <div class="professor-card-nome">${save.aluno}</div>
@@ -232,17 +214,11 @@ function criarCardAluno(save, dados) {
 }
 
 function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
-  const acertos_ = acertos;
-  const nota_ = nota;
-  const extras_ = extras;
-
   const overlay = document.createElement('div');
   overlay.className = 'professor-modal';
-
   const card = document.createElement('div');
   card.className = 'professor-modal-card';
 
-  // Grid de letras (a-o)
   const letras = 'abcdefghijklmno';
   const respondidasSet = new Set(save.respondidas || []);
   const porLetra = save.respondidasPorLetra || {};
@@ -257,12 +233,9 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
   }
   gridHTML += '</div>';
 
-  // Inimigos derrotados
   const derrotados = save.inimigosDerrotados || [];
   const minionsMortos = derrotados.filter(c => c.startsWith('minion_')).length;
   const chefesMortos = derrotados.filter(c => c.startsWith('chefe_')).length;
-
-  // Miniquizzes
   const miniQtd = (save.miniquizRespondidas || []).length;
 
   card.innerHTML = `
@@ -271,12 +244,12 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
       <div class="professor-modal-jogo">${dados.nome || save.jogo}</div>
     </div>
     <div class="professor-modal-nota">
-      <div class="professor-nota-valor">${nota_.toFixed(1)}</div>
+      <div class="professor-nota-valor">${nota.toFixed(1)}</div>
       <div class="professor-nota-label">de 10</div>
     </div>
     <div class="professor-modal-stats">
-      <div>🏆 ${acertos_}/${dados.questoes || 0}</div>
-      <div>⭐ ${extras_.toFixed(1)}</div>
+      <div>🏆 ${acertos}/${dados.questoes || 0}</div>
+      <div>⭐ ${extras.toFixed(1)}</div>
       <div>⏱️ ${formatarTempo(save.tempoJogadoMs)}</div>
     </div>
     <div class="professor-modal-section">
@@ -302,7 +275,6 @@ function mostrarDetalhesAluno(save, dados, acertos, nota, extras) {
   card.querySelector('.professor-btn-fechar').addEventListener('click', () => {
     document.body.removeChild(overlay);
   });
-
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) document.body.removeChild(overlay);
   });
@@ -325,18 +297,12 @@ function exportarCSV(saves, cacheJogos) {
     const tempoStr = formatarTempo(save.tempoJogadoMs);
     const dataStr = formatarData(save.ultimaAtualizacao || save.criadoEm);
     const status = save.concluido ? 'Concluído' : 'Em andamento';
-
     linhas.push([
-      save.aluno,
-      save.turma,
-      dados.nome || save.jogo,
+      save.aluno, save.turma, dados.nome || save.jogo,
       nota.toFixed(1).replace('.', ','),
-      acertos,
-      questoes,
+      acertos, questoes,
       (save.pontuacao || 0).toFixed(1).replace('.', ','),
-      tempoStr,
-      dataStr,
-      status,
+      tempoStr, dataStr, status,
     ]);
   }
 
@@ -353,9 +319,6 @@ function exportarCSV(saves, cacheJogos) {
   URL.revokeObjectURL(url);
 }
 
-// ------------------------------------------------------------
-// Fluxo do aluno (inalterado)
-// ------------------------------------------------------------
 async function telaTurmas() {
   mostrarMenu();
   const m = menuDiv();
@@ -370,7 +333,6 @@ async function telaTurmas() {
   m.appendChild(lista);
 
   const nomesArquivos = await lerIndice('turmas/index.txt');
-
   if (nomesArquivos.length === 0) {
     const aviso = document.createElement('div');
     aviso.className = 'menu-info';
@@ -405,7 +367,6 @@ async function carregarTurma(url) {
     let nome = '';
     const alunos = [];
     let secao = null;
-
     for (const l of linhas) {
       if (/^NOME:/i.test(l)) { secao = 'nome'; continue; }
       if (/^ALUNOS:/i.test(l)) { secao = 'alunos'; continue; }
@@ -413,11 +374,8 @@ async function carregarTurma(url) {
       if (secao === 'nome') nome = l.trim();
       else if (secao === 'alunos') alunos.push(l.trim());
     }
-
     return { nome: nome || 'Turma', alunos };
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function telaAlunos(turma) {
@@ -437,7 +395,6 @@ function telaAlunos(turma) {
 
   const lista = document.createElement('div');
   lista.className = 'menu-lista';
-
   for (const aluno of turma.alunos) {
     const btn = document.createElement('button');
     btn.className = 'menu-item';
@@ -445,7 +402,6 @@ function telaAlunos(turma) {
     btn.addEventListener('click', () => telaPersonalizacao(aluno));
     lista.appendChild(btn);
   }
-
   m.appendChild(lista);
 
   const btnVoltar = document.createElement('button');
@@ -453,6 +409,41 @@ function telaAlunos(turma) {
   btnVoltar.textContent = '← Voltar';
   btnVoltar.addEventListener('click', telaTurmas);
   m.appendChild(btnVoltar);
+}
+
+// ------------------------------------------------------------
+// Personalização — preview com sprite ou cor
+// ------------------------------------------------------------
+function criarPreviewCor(op, selecionada, aoSelecionar) {
+  const div = document.createElement('div');
+  div.className = 'menu-cor' + (selecionada ? ' selecionada' : '');
+  div.style.background = op.cor;
+
+  const spr = spritePersonagem(op.nome);
+  if (spr) {
+    // Sprite: desenha frame idle do "down" num canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.imageRendering = 'pixelated';
+    canvas.style.display = 'block';
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    const col = SPRITE_CONFIG.idleFrame;
+    const row = SPRITE_CONFIG.rowOrder.indexOf('down');
+    const sx = col * spr.frameW;
+    const sy = row * spr.frameH;
+    ctx.drawImage(spr.img, sx, sy, spr.frameW, spr.frameH, 0, 0, 64, 64);
+
+    div.innerHTML = '';
+    div.appendChild(canvas);
+  }
+
+  div.addEventListener('click', () => aoSelecionar(op));
+  return div;
 }
 
 async function telaPersonalizacao(aluno) {
@@ -467,25 +458,35 @@ async function telaPersonalizacao(aluno) {
 
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
-  sub.textContent = 'Escolha a cor do seu personagem';
+  sub.textContent = 'Escolha seu personagem';
   m.appendChild(sub);
 
   const cores = document.createElement('div');
   cores.className = 'menu-cores';
 
-  let corSelecionada = sessao.corPersonagem;
-  CORES_PERSONAGEM.forEach(cor => {
-    const div = document.createElement('div');
-    div.className = 'menu-cor' + (cor === corSelecionada ? ' selecionada' : '');
-    div.style.background = cor;
-    div.addEventListener('click', () => {
-      corSelecionada = cor;
-      sessao.corPersonagem = cor;
-      cores.querySelectorAll('.menu-cor').forEach(el => el.classList.remove('selecionada'));
-      div.classList.add('selecionada');
+  let nomeSelecionado = sessao.corNome || OPCOES_PERSONAGEM[0].nome;
+  // Se a opção não existe (save antigo), usa a primeira
+  if (!OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado)) {
+    nomeSelecionado = OPCOES_PERSONAGEM[0].nome;
+  }
+
+  const atualizarSelecao = () => {
+    cores.querySelectorAll('.menu-cor').forEach(el => {
+      el.classList.toggle('selecionada', el.dataset.nome === nomeSelecionado);
     });
+  };
+
+  OPCOES_PERSONAGEM.forEach(op => {
+    const div = criarPreviewCor(op, op.nome === nomeSelecionado, (opSel) => {
+      nomeSelecionado = opSel.nome;
+      sessao.corNome = opSel.nome;
+      sessao.corPersonagem = opSel.cor;
+      atualizarSelecao();
+    });
+    div.dataset.nome = op.nome;
     cores.appendChild(div);
   });
+
   m.appendChild(cores);
 
   const subJogo = document.createElement('div');
@@ -498,7 +499,6 @@ async function telaPersonalizacao(aluno) {
   m.appendChild(lista);
 
   const pastas = await lerIndice('jogos/index.txt');
-
   if (pastas.length === 0) {
     const aviso = document.createElement('div');
     aviso.className = 'menu-info';
@@ -510,14 +510,16 @@ async function telaPersonalizacao(aluno) {
       if (!dados || !dados.nome) continue;
 
       const temSaveExistente = temSave(aluno, pasta);
-
       const btn = document.createElement('button');
       btn.className = 'menu-item';
-      const sub = temSaveExistente
-        ? 'Continuar de onde parou'
-        : 'Clique para jogar';
-      btn.innerHTML = `🎮 ${dados.nome}<span class="subtitulo">${sub}</span>`;
-      btn.addEventListener('click', () => iniciarJogo(pasta, false));
+      const subTxt = temSaveExistente ? 'Continuar de onde parou' : 'Clique para jogar';
+      btn.innerHTML = `🎮 ${dados.nome}<span class="subtitulo">${subTxt}</span>`;
+      btn.addEventListener('click', () => {
+        sessao.corNome = nomeSelecionado;
+        const op = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado);
+        sessao.corPersonagem = op ? op.cor : '#3366ff';
+        iniciarJogo(pasta, false);
+      });
       lista.appendChild(btn);
 
       if (temSaveExistente) {
@@ -531,6 +533,9 @@ async function telaPersonalizacao(aluno) {
         btnRec.addEventListener('click', () => {
           if (confirm(`Apagar o progresso de "${dados.nome}"?`)) {
             apagarSave(aluno, pasta);
+            sessao.corNome = nomeSelecionado;
+            const op = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado);
+            sessao.corPersonagem = op ? op.cor : '#3366ff';
             iniciarJogo(pasta, true);
           }
         });
