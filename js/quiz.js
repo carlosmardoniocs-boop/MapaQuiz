@@ -1,4 +1,4 @@
-import { estado, CHANCES_INICIAIS } from './estado.js';
+import { estado, CHANCES_INICIAIS, sessao } from './estado.js';
 import {
   carregarPerguntasLetra, descobrirMiniQuiz, carregarMiniQuizArquivo, carregarDesafioArquivo
 } from './parser.js';
@@ -7,6 +7,7 @@ import {
   resetarInimigoOrigem, moverJogadorForaRaio
 } from './mapa.js';
 import { salvarSave } from './save.js';
+import { bustoPersonagem } from './sprites.js';
 
 function sortearPergunta(chave, perguntas) {
   if (!estado.perguntasUsadas[chave]) estado.perguntasUsadas[chave] = new Set();
@@ -27,6 +28,21 @@ function coracoes(atual, max) {
   return s;
 }
 
+// Helper: cria elemento <img> do busto
+function criarBustoEl(img, classe) {
+  if (!img) return null;
+  const el = document.createElement('img');
+  el.src = img.src;
+  el.className = classe;
+  el.alt = '';
+  el.draggable = false;
+  return el;
+}
+
+// ------------------------------------------------------------
+// Overlay de pergunta/desafio
+// batalha: { nome, hp, hpMax, chances, chancesMax, busto }
+// ------------------------------------------------------------
 function montarOverlay(pergunta, ehMini, batalha) {
   return new Promise(resolve => {
     estado.perguntaAberta = true;
@@ -38,14 +54,20 @@ function montarOverlay(pergunta, ehMini, batalha) {
 
     if (batalha) {
       const header = document.createElement('div');
-      header.style.cssText =
-        'display:flex;justify-content:space-between;gap:8px;padding:10px 12px;' +
-        'background:#fff0f0;border-radius:8px;border-left:4px solid #c00;' +
-        'font-size:13px;font-weight:bold;margin-bottom:8px;flex-wrap:wrap;';
-      header.innerHTML = `
-        <div style="color:#c00;">👹 ${batalha.nome}: ${coracoes(batalha.hp, batalha.hpMax)}</div>
-        <div style="color:#06a;">${coracoes(batalha.chances, batalha.chancesMax)}</div>
+      header.className = 'quiz-batalha-header';
+
+      const busto = batalha.busto ? criarBustoEl(batalha.busto, 'quiz-batalha-busto') : null;
+      if (busto) header.appendChild(busto);
+
+      const info = document.createElement('div');
+      info.className = 'quiz-batalha-info';
+      info.innerHTML = `
+        <div style="color:#c00;">👹 ${batalha.nome}</div>
+        <div style="color:#c00; font-size:13px;">${coracoes(batalha.hp, batalha.hpMax)}</div>
+        <div style="color:#06a; font-size:13px;">${coracoes(batalha.chances, batalha.chancesMax)}</div>
       `;
+      header.appendChild(info);
+
       card.appendChild(header);
     }
 
@@ -93,7 +115,6 @@ function montarOverlay(pergunta, ehMini, batalha) {
       fb.style.color = acertou ? '#1a7a1a' : '#a02020';
       fb.textContent = acertou ? '✓ Correto!' : '✗ Incorreto';
       card.appendChild(fb);
-
       setTimeout(() => finalizar(acertou), acertou ? 1200 : 2400);
     };
 
@@ -127,7 +148,6 @@ function montarOverlay(pergunta, ehMini, batalha) {
     overlay.appendChild(card);
     overlay.style.display = 'flex';
 
-    // Estado exposto para o X / analógico externos
     estado._quizState = {
       navegar: (delta) => {
         if (!podeInteragir) return;
@@ -142,13 +162,12 @@ function montarOverlay(pergunta, ehMini, batalha) {
 
     atualizarSelecao();
 
-    // Timeout de segurança
-    const timeoutSeg = setTimeout(() => {
-      console.warn('[overlay] timeout');
-      finalizar(false);
+    setTimeout(() => {
+      if (!finalizado) {
+        console.warn('[overlay] timeout');
+        finalizar(false);
+      }
     }, 300000);
-    const _finalOriginal = finalizar;
-    // garante que timeout não impeça finalizar
   });
 }
 
@@ -219,10 +238,17 @@ export async function dispararDesafio(inimigo) {
     let chances = CHANCES_INICIAIS;
     estado.chancesDesafio = chances;
     const nomeInimigo = inimigo.nome || (inimigo.tipo === 'chefe' ? 'Chefe' : `Minion ${inimigo.simbolo}`);
+
+    // Busto do inimigo (se existir)
+    const { bustoSer } = await import('./sprites.js');
+    const bustoInim = bustoSer(inimigo.simbolo);
+
     while (hpInimigo > 0 && chances > 0) {
       const pergunta = sortearPergunta(`desafio_${id}`, perguntas);
       const { acertou } = await montarOverlay(pergunta, false, {
-        nome: nomeInimigo, hp: hpInimigo, hpMax: inimigo.hpMax, chances, chancesMax: CHANCES_INICIAIS,
+        nome: nomeInimigo, hp: hpInimigo, hpMax: inimigo.hpMax,
+        chances, chancesMax: CHANCES_INICIAIS,
+        busto: bustoInim,
       });
       if (acertou) { hpInimigo--; inimigo.hp = hpInimigo; }
       else { chances--; estado.chancesDesafio = chances; }
@@ -236,13 +262,14 @@ export async function dispararDesafio(inimigo) {
 }
 
 // ------------------------------------------------------------
-// Fala — avança via X/ENTER externo. Clique no card também avança.
+// Fala — com busto opcional via opcoes.busto
 // ------------------------------------------------------------
-export function mostrarFala(texto) {
+export function mostrarFala(texto, opcoes = {}) {
   return new Promise(resolve => {
     const linhas = texto.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     if (linhas.length === 0) { resolve(); return; }
 
+    const bustoImg = opcoes.busto || null;
     estado.perguntaAberta = true;
     const overlay = document.getElementById('quiz');
     let turnoAtual = 0;
@@ -271,8 +298,20 @@ export function mostrarFala(texto) {
     const renderizar = () => {
       overlay.innerHTML = '';
       const card = document.createElement('div');
-      card.className = 'quiz-card';
-      card.style.cursor = 'pointer';
+      card.className = 'quiz-card' + (bustoImg ? ' com-busto' : '');
+      if (!bustoImg) card.style.cursor = 'pointer';
+
+      if (bustoImg) {
+        const wrap = document.createElement('div');
+        wrap.className = 'quiz-busto-wrap';
+        const img = criarBustoEl(bustoImg, 'quiz-busto');
+        if (img) wrap.appendChild(img);
+        card.appendChild(wrap);
+      }
+
+      const corpo = document.createElement('div');
+      corpo.className = 'quiz-card-corpo';
+      if (!bustoImg) corpo.style.cursor = 'pointer';
 
       const linha = linhas[turnoAtual];
       const m = linha.match(/^([^\-–—:]{1,40}?)\s*[-–—]\s*(.+)$/);
@@ -283,13 +322,13 @@ export function mostrarFala(texto) {
         const nomeEl = document.createElement('div');
         nomeEl.className = 'quiz-fala-nome';
         nomeEl.textContent = nome;
-        card.appendChild(nomeEl);
+        corpo.appendChild(nomeEl);
       }
 
       const txt = document.createElement('div');
       txt.className = 'quiz-titulo';
       txt.textContent = textoLinha;
-      card.appendChild(txt);
+      corpo.appendChild(txt);
 
       const dica = document.createElement('div');
       dica.className = 'quiz-dica-avancar';
@@ -297,9 +336,16 @@ export function mostrarFala(texto) {
       dica.textContent = isUltimo
         ? 'X para fechar · toque no card também'
         : `X para continuar (${turnoAtual + 1}/${linhas.length})`;
-      card.appendChild(dica);
+      corpo.appendChild(dica);
 
-      card.addEventListener('click', avancar);
+      card.appendChild(corpo);
+
+      // Clique em qualquer lugar do card avança (útil no celular sem X)
+      card.addEventListener('click', (e) => {
+        if (e.target.tagName === 'IMG') return; // evita clicar no busto por engano
+        avancar();
+      });
+
       overlay.appendChild(card);
       overlay.style.display = 'flex';
     };
