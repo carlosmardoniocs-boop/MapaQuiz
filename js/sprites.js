@@ -1,5 +1,5 @@
 // ============================================================
-// sprites.js — auto-detecção + helpers de desenho
+// sprites.js — auto-detecção de sprites + bustos
 // ============================================================
 
 import { estado, OPCOES_PERSONAGEM, SPRITE_CONFIG } from './estado.js';
@@ -13,11 +13,9 @@ function carregarImagem(url) {
   });
 }
 
-// Detecção: sheet 3×4 tem proporção 0.75 (3/4). Quadrado → estático.
 function processarSprite(img) {
   if (!img) return null;
   const ratio = img.width / img.height;
-  // Sheet 3×4 → aspect ratio 0.75
   if (Math.abs(ratio - 0.75) < 0.05 && img.width >= 24 && img.height >= 32) {
     const frameW = Math.floor(img.width / 3);
     const frameH = Math.floor(img.height / 4);
@@ -31,35 +29,62 @@ async function tentarSprite(url) {
   return processarSprite(img);
 }
 
+const SERES_ARQUIVOS = {
+  '1': '1.png', '2': '2.png', '3': '3.png', '4': '4.png',
+  '5': '5.png', '6': '6.png',
+  '7': '7.png', '8': '8.png', '9': '9.png', '0': '0.png',
+  '&': 'chefe.png',
+};
+
+// ------------------------------------------------------------
+// Carrega sprites + bustos
+// ------------------------------------------------------------
 export async function carregarSprites() {
   estado.sprites = { personagens: {}, seres: {} };
+  estado.bustos = { personagens: {}, seres: {} };
   const bust = '?v=' + Date.now();
 
-  // Personagens
+  // ---- Sprites personagens ----
   const promisesP = OPCOES_PERSONAGEM.map(async (op) => {
     const url = `assets/sprites/personagens/${op.nome}.png${bust}`;
     const sprite = await tentarSprite(url);
     if (sprite) estado.sprites.personagens[op.nome] = sprite;
   });
   await Promise.all(promisesP);
-  console.log('[sprites] personagens:', Object.keys(estado.sprites.personagens));
 
-  // Seres
-  const seresArquivos = {
-    '1': '1.png', '2': '2.png', '3': '3.png', '4': '4.png',
-    '5': '5.png', '6': '6.png',
-    '7': '7.png', '8': '8.png', '9': '9.png', '0': '0.png',
-    '&': 'chefe.png',
-  };
-  const promisesS = Object.entries(seresArquivos).map(async ([simbolo, arq]) => {
+  // ---- Sprites seres ----
+  const promisesS = Object.entries(SERES_ARQUIVOS).map(async ([simbolo, arq]) => {
     const url = `assets/sprites/seres/${arq}${bust}`;
     const sprite = await tentarSprite(url);
     if (sprite) estado.sprites.seres[simbolo] = sprite;
   });
   await Promise.all(promisesS);
+
+  // ---- Bustos personagens ----
+  const promisesBP = OPCOES_PERSONAGEM.map(async (op) => {
+    const url = `assets/bustos/personagens/${op.nome}.png${bust}`;
+    const img = await carregarImagem(url);
+    if (img) estado.bustos.personagens[op.nome] = img;
+  });
+  await Promise.all(promisesBP);
+
+  // ---- Bustos seres ----
+  const promisesBS = Object.entries(SERES_ARQUIVOS).map(async ([simbolo, arq]) => {
+    const url = `assets/bustos/seres/${arq}${bust}`;
+    const img = await carregarImagem(url);
+    if (img) estado.bustos.seres[simbolo] = img;
+  });
+  await Promise.all(promisesBS);
+
+  console.log('[sprites] personagens:', Object.keys(estado.sprites.personagens));
   console.log('[sprites] seres:', Object.keys(estado.sprites.seres));
+  console.log('[bustos] personagens:', Object.keys(estado.bustos.personagens));
+  console.log('[bustos] seres:', Object.keys(estado.bustos.seres));
 }
 
+// ------------------------------------------------------------
+// Helpers de desenho (sprites)
+// ------------------------------------------------------------
 export function desenharSprite(ctx, sprite, px, py, ts, direcao, frameAnim) {
   if (!sprite) return false;
 
@@ -84,4 +109,15 @@ export function spritePersonagem(nomeCor) {
 
 export function spriteSer(simbolo) {
   return estado.sprites?.seres?.[simbolo] || null;
+}
+
+// ------------------------------------------------------------
+// Helpers de busto
+// ------------------------------------------------------------
+export function bustoPersonagem(nomeCor) {
+  return estado.bustos?.personagens?.[nomeCor] || null;
+}
+
+export function bustoSer(simbolo) {
+  return estado.bustos?.seres?.[simbolo] || null;
 }
