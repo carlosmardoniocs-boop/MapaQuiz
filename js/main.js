@@ -15,7 +15,7 @@ import { usarPortalExterno, entrarPortalInterno, finalizarJogo, mostrarToast } f
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
-import { carregarSprites, bustoPersonagem, bustoSer } from './sprites.js';
+import { carregarSprites, bustoSer } from './sprites.js';
 
 let loopIniciado = false;
 let navLock = false;
@@ -28,14 +28,9 @@ function obterInscricao() {
   return m['INSCRICAO'] || m['INSCRIÇÃO'] || null;
 }
 
-// Fala com busto do ser (ou null se não houver sprite)
+// Fala com busto do ser (à direita na caixa)
 async function falarComSer(texto, simbolo) {
   await mostrarFala(texto, { busto: bustoSer(simbolo) });
-}
-
-// Fala com busto do personagem do jogador
-async function falarComoJogador(texto) {
-  await mostrarFala(texto, { busto: bustoPersonagem(sessao.corNome) });
 }
 
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
@@ -683,8 +678,9 @@ export async function iniciarJogoComSessao(pasta) {
   }
   estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
 
-  // Intro do jogo — fala com busto do personagem escolhido
-  if (dadosJogo.falas) await falarComoJogador(dadosJogo.falas);
+  // Intro do jogo — SÓ TEXTO (sem busto, sem personagem)
+  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
+
   redimensionarCanvas();
   configurarInput(interagirComEnter, togglePause);
   window.addEventListener('resize', redimensionarCanvas);
