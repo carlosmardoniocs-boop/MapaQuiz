@@ -29,22 +29,20 @@ async function tentarSprite(url) {
   return processarSprite(img);
 }
 
+// Chefe agora usa & (não "chefe")
 const SERES_ARQUIVOS = {
   '1': '1.png', '2': '2.png', '3': '3.png', '4': '4.png',
   '5': '5.png', '6': '6.png',
   '7': '7.png', '8': '8.png', '9': '9.png', '0': '0.png',
-  '&': 'chefe.png',
+  '&': '&.png',
 };
 
-// ------------------------------------------------------------
-// Carrega sprites + bustos
-// ------------------------------------------------------------
 export async function carregarSprites() {
   estado.sprites = { personagens: {}, seres: {} };
   estado.bustos = { personagens: {}, seres: {} };
   const bust = '?v=' + Date.now();
 
-  // ---- Sprites personagens ----
+  // Sprites personagens
   const promisesP = OPCOES_PERSONAGEM.map(async (op) => {
     const url = `assets/sprites/personagens/${op.nome}.png${bust}`;
     const sprite = await tentarSprite(url);
@@ -52,7 +50,7 @@ export async function carregarSprites() {
   });
   await Promise.all(promisesP);
 
-  // ---- Sprites seres ----
+  // Sprites seres
   const promisesS = Object.entries(SERES_ARQUIVOS).map(async ([simbolo, arq]) => {
     const url = `assets/sprites/seres/${arq}${bust}`;
     const sprite = await tentarSprite(url);
@@ -60,7 +58,7 @@ export async function carregarSprites() {
   });
   await Promise.all(promisesS);
 
-  // ---- Bustos personagens ----
+  // Bustos personagens
   const promisesBP = OPCOES_PERSONAGEM.map(async (op) => {
     const url = `assets/bustos/personagens/${op.nome}.png${bust}`;
     const img = await carregarImagem(url);
@@ -68,7 +66,7 @@ export async function carregarSprites() {
   });
   await Promise.all(promisesBP);
 
-  // ---- Bustos seres ----
+  // Bustos seres
   const promisesBS = Object.entries(SERES_ARQUIVOS).map(async ([simbolo, arq]) => {
     const url = `assets/bustos/seres/${arq}${bust}`;
     const img = await carregarImagem(url);
@@ -82,9 +80,6 @@ export async function carregarSprites() {
   console.log('[bustos] seres:', Object.keys(estado.bustos.seres));
 }
 
-// ------------------------------------------------------------
-// Helpers de desenho (sprites)
-// ------------------------------------------------------------
 export function desenharSprite(ctx, sprite, px, py, ts, direcao, frameAnim) {
   if (!sprite) return false;
 
@@ -111,9 +106,6 @@ export function spriteSer(simbolo) {
   return estado.sprites?.seres?.[simbolo] || null;
 }
 
-// ------------------------------------------------------------
-// Helpers de busto
-// ------------------------------------------------------------
 export function bustoPersonagem(nomeCor) {
   return estado.bustos?.personagens?.[nomeCor] || null;
 }
