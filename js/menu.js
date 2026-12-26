@@ -1,7 +1,7 @@
 import { sessao, OPCOES_PERSONAGEM, SPRITE_CONFIG } from './estado.js';
 import { lerIndice, carregarDadosJogo } from './parser.js';
 import { temSave, apagarSave, listarSaves } from './save.js';
-import { spritePersonagem } from './sprites.js';
+import { spritePersonagem, bustoPersonagem } from './sprites.js';
 
 const menuDiv = () => document.getElementById('menu');
 const gameDiv = () => document.getElementById('game-container');
@@ -367,7 +367,89 @@ function telaAlunos(turma) {
 }
 
 // ------------------------------------------------------------
-// Preview com canvas 80×80 (bate com .menu-cor 80×80)
+// Preview de personagem: busto + canvas animado (4 direções)
+// ------------------------------------------------------------
+let previewRafId = null;
+let previewBustoEl = null;
+let previewCanvasEl = null;
+
+function atualizarPreviewPersonagem(opcao) {
+  if (previewRafId) {
+    cancelAnimationFrame(previewRafId);
+    previewRafId = null;
+  }
+
+  // Busto
+  if (previewBustoEl) {
+    const busto = bustoPersonagem(opcao.nome);
+    if (busto) {
+      previewBustoEl.src = busto.src;
+      previewBustoEl.style.display = 'block';
+      previewBustoEl.parentElement.classList.remove('sem-busto');
+    } else {
+      previewBustoEl.style.display = 'none';
+      previewBustoEl.parentElement.classList.add('sem-busto');
+    }
+  }
+
+  // Canvas de sprites animados
+  if (!previewCanvasEl) return;
+  const ctx = previewCanvasEl.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const spr = spritePersonagem(opcao.nome);
+  const cor = opcao.cor;
+  const cellSize = 60;
+
+  if (!spr || spr.isStatic) {
+    // Fallback: quadrado colorido animado nas 4 células
+    let seqIdx = 0, tempo = 0, ultimo = performance.now();
+    const animar = (agora) => {
+      const dt = agora - ultimo;
+      ultimo = agora;
+      tempo += dt;
+      if (tempo >= SPRITE_CONFIG.frameMs) {
+        tempo -= SPRITE_CONFIG.frameMs;
+        seqIdx = (seqIdx + 1) % SPRITE_CONFIG.frameSequence.length;
+      }
+      ctx.clearRect(0, 0, previewCanvasEl.width, previewCanvasEl.height);
+      ctx.fillStyle = cor;
+      for (let i = 0; i < 4; i++) {
+        const bob = (seqIdx % 2 === 0) ? 0 : 3;
+        ctx.fillRect(i * cellSize + 4, 4 + bob, cellSize - 8, cellSize - 8);
+      }
+      previewRafId = requestAnimationFrame(animar);
+    };
+    previewRafId = requestAnimationFrame(animar);
+    return;
+  }
+
+  // Com sprite sheet 3×4
+  const frameW = spr.frameW;
+  const frameH = spr.frameH;
+  let seqIdx = 0, tempo = 0, ultimo = performance.now();
+  const animar = (agora) => {
+    const dt = agora - ultimo;
+    ultimo = agora;
+    tempo += dt;
+    if (tempo >= SPRITE_CONFIG.frameMs) {
+      tempo -= SPRITE_CONFIG.frameMs;
+      seqIdx = (seqIdx + 1) % SPRITE_CONFIG.frameSequence.length;
+    }
+    ctx.clearRect(0, 0, previewCanvasEl.width, previewCanvasEl.height);
+    const col = SPRITE_CONFIG.frameSequence[seqIdx];
+    SPRITE_CONFIG.rowOrder.forEach((dir, rowIdx) => {
+      const sx = col * frameW;
+      const sy = rowIdx * frameH;
+      ctx.drawImage(spr.img, sx, sy, frameW, frameH, rowIdx * cellSize, 0, cellSize, cellSize);
+    });
+    previewRafId = requestAnimationFrame(animar);
+  };
+  previewRafId = requestAnimationFrame(animar);
+}
+
+// ------------------------------------------------------------
+// Preview de cor na grid (80×80)
 // ------------------------------------------------------------
 function criarPreviewCor(op, selecionada, aoSelecionar) {
   const div = document.createElement('div');
@@ -406,15 +488,49 @@ async function telaPersonalizacao(aluno) {
   mostrarMenu();
   sessao.aluno = aluno;
   const m = menuDiv();
+
   const titulo = document.createElement('div');
   titulo.className = 'menu-titulo';
   titulo.textContent = `Olá, ${aluno}!`;
   m.appendChild(titulo);
+
   const sub = document.createElement('div');
   sub.className = 'menu-subtitulo';
   sub.textContent = 'Escolha seu personagem';
   m.appendChild(sub);
 
+  // ---- Seção de preview do personagem selecionado ----
+  const preview = document.createElement('div');
+  preview.className = 'menu-preview-personagem';
+
+  // Busto (esquerda)
+  const bustoWrap = document.createElement('div');
+  bustoWrap.className = 'menu-preview-busto-wrap';
+  previewBustoEl = document.createElement('img');
+  previewBustoEl.className = 'menu-preview-busto';
+  previewBustoEl.alt = '';
+  previewBustoEl.draggable = false;
+  bustoWrap.appendChild(previewBustoEl);
+  preview.appendChild(bustoWrap);
+
+  // Canvas animado (direita, centralizado)
+  const spritesWrap = document.createElement('div');
+  spritesWrap.className = 'menu-preview-sprites-wrap';
+  previewCanvasEl = document.createElement('canvas');
+  previewCanvasEl.className = 'menu-preview-sprites';
+  previewCanvasEl.width = 240;
+  previewCanvasEl.height = 60;
+  spritesWrap.appendChild(previewCanvasEl);
+
+  const labels = document.createElement('div');
+  labels.className = 'menu-preview-labels';
+  labels.innerHTML = '<span>▼</span><span>◀</span><span>▶</span><span>▲</span>';
+  spritesWrap.appendChild(labels);
+
+  preview.appendChild(spritesWrap);
+  m.appendChild(preview);
+
+  // ---- Grid 3×2 de cores ----
   const cores = document.createElement('div');
   cores.className = 'menu-cores';
 
@@ -427,6 +543,8 @@ async function telaPersonalizacao(aluno) {
     cores.querySelectorAll('.menu-cor').forEach(el => {
       el.classList.toggle('selecionada', el.dataset.nome === nomeSelecionado);
     });
+    const opSel = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado);
+    if (opSel) atualizarPreviewPersonagem(opSel);
   };
 
   OPCOES_PERSONAGEM.forEach(op => {
@@ -441,6 +559,11 @@ async function telaPersonalizacao(aluno) {
 
   m.appendChild(cores);
 
+  // Inicializa preview com o selecionado
+  const opInicial = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado) || OPCOES_PERSONAGEM[0];
+  atualizarPreviewPersonagem(opInicial);
+
+  // ---- Escolha do jogo ----
   const subJogo = document.createElement('div');
   subJogo.className = 'menu-subtitulo';
   subJogo.textContent = 'Escolha o jogo';
@@ -469,6 +592,8 @@ async function telaPersonalizacao(aluno) {
         sessao.corNome = nomeSelecionado;
         const op = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado);
         sessao.corPersonagem = op ? op.cor : '#3366ff';
+        // Cancela animação antes de trocar de tela
+        if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
         iniciarJogo(pasta, false);
       });
       lista.appendChild(btn);
@@ -486,6 +611,7 @@ async function telaPersonalizacao(aluno) {
             sessao.corNome = nomeSelecionado;
             const op = OPCOES_PERSONAGEM.find(o => o.nome === nomeSelecionado);
             sessao.corPersonagem = op ? op.cor : '#3366ff';
+            if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
             iniciarJogo(pasta, true);
           }
         });
@@ -497,7 +623,10 @@ async function telaPersonalizacao(aluno) {
   const btnVoltar = document.createElement('button');
   btnVoltar.className = 'menu-botao-voltar';
   btnVoltar.textContent = '← Voltar';
-  btnVoltar.addEventListener('click', () => telaAlunos(sessao.turma));
+  btnVoltar.addEventListener('click', () => {
+    if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
+    telaAlunos(sessao.turma);
+  });
   m.appendChild(btnVoltar);
 }
 
