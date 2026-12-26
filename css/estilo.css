@@ -1,3 +1,6 @@
+/* ============================================================
+   BASE
+   ============================================================ */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
@@ -81,6 +84,7 @@ html, body {
 }
 .menu-botao-voltar:hover { background: rgba(255,255,255,0.18); }
 
+/* ---------- Grid 3×2 de cores ---------- */
 .menu-cores {
   display: grid;
   grid-template-columns: repeat(3, 80px);
@@ -111,6 +115,75 @@ html, body {
   font-size: 14px; color: #aac;
   text-align: center;
   padding: 16px;
+}
+
+/* ============================================================
+   PREVIEW DO PERSONAGEM NO MENU (busto + sprites animados)
+   ============================================================ */
+.menu-preview-personagem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 12px auto 20px;
+  flex-wrap: wrap;
+  max-width: 480px;
+}
+
+.menu-preview-busto-wrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  border: 2px solid rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.menu-preview-busto-wrap.sem-busto {
+  background: rgba(255,255,255,0.04);
+}
+
+.menu-preview-busto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.menu-preview-sprites-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-preview-sprites {
+  width: 240px;
+  height: 60px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: rgba(0,0,0,0.25);
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.15);
+  display: block;
+}
+
+.menu-preview-labels {
+  display: flex;
+  width: 240px;
+  justify-content: space-around;
+  font-size: 11px;
+  color: #aac;
+  font-family: system-ui, sans-serif;
+}
+.menu-preview-labels span {
+  width: 60px;
+  text-align: center;
 }
 
 /* ============================================================
@@ -357,7 +430,7 @@ canvas {
 }
 
 /* ============================================================
-   QUIZ / FALA
+   QUIZ / FALA / COMBATE
    ============================================================ */
 #quiz {
   position: absolute; inset: 0;
@@ -443,6 +516,147 @@ canvas {
 }
 
 /* ============================================================
+   FALA COM BUSTO — busto à DIREITA
+   ============================================================ */
+.quiz-card.com-busto {
+  display: flex;
+  flex-direction: row;        /* corpo (esq) + busto (dir) */
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.quiz-card-corpo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quiz-busto-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+}
+
+.quiz-busto {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border-radius: 10px;
+  border: 2px solid #c8c8c8;
+  background: #f0f0f0;
+  object-fit: cover;
+  display: block;
+}
+
+@media (min-width: 500px) {
+  .quiz-busto {
+    width: 128px;
+    height: 128px;
+  }
+}
+
+/* ============================================================
+   COMBATE — barra de status com 2 bustos e corações opostos
+   ============================================================ */
+.quiz-batalha-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fff0f0;
+  border-radius: 8px;
+  border-left: 4px solid #c00;
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+
+.batalha-lado {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.batalha-lado-jogador {
+  justify-content: flex-start;
+}
+
+.batalha-lado-inimigo {
+  justify-content: flex-end;
+}
+
+.batalha-info-inimigo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.batalha-nome {
+  font-size: 12px;
+  font-weight: bold;
+  color: #c00;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batalha-coroes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  line-height: 1;
+}
+
+.batalha-coroes-jogador {
+  max-width: 70px;      /* ~3-4 corações por linha */
+  justify-content: flex-start;
+}
+
+.batalha-coroes-inimigo {
+  max-width: 100px;     /* 5 corações por linha */
+  justify-content: flex-end;
+}
+
+.coracao {
+  font-size: 14px;
+  line-height: 1;
+  display: inline-block;
+}
+
+.quiz-batalha-busto {
+  width: 52px;
+  height: 52px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border-radius: 8px;
+  border: 2px solid #c00;
+  background: #fff;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+@media (min-width: 500px) {
+  .quiz-batalha-busto {
+    width: 64px;
+    height: 64px;
+  }
+  .coracao {
+    font-size: 16px;
+  }
+  .batalha-coroes-inimigo {
+    max-width: 115px;
+  }
+}
+
+/* ============================================================
    PAUSE
    ============================================================ */
 #pause {
@@ -498,87 +712,3 @@ canvas {
   cursor: pointer;
 }
 .pause-btn:hover { background: rgba(80,140,255,0.7); }
-
-/* ============================================================
-   BUSTOS — fala e combate
-   ============================================================ */
-.quiz-card.com-busto {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.quiz-busto-wrap {
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-}
-
-.quiz-busto {
-  width: 96px;
-  height: 96px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  border-radius: 10px;
-  border: 2px solid #c8c8c8;
-  background: #f0f0f0;
-  object-fit: cover;
-  display: block;
-}
-
-.quiz-card-corpo {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-@media (min-width: 500px) {
-  .quiz-busto {
-    width: 128px;
-    height: 128px;
-  }
-}
-
-/* Header de batalha com busto */
-.quiz-batalha-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: #fff0f0;
-  border-radius: 8px;
-  border-left: 4px solid #c00;
-  margin-bottom: 8px;
-}
-
-.quiz-batalha-busto {
-  width: 64px;
-  height: 64px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  border-radius: 8px;
-  border: 2px solid #c00;
-  background: #fff;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.quiz-batalha-info {
-  flex: 1;
-  font-size: 13px;
-  font-weight: bold;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-@media (min-width: 500px) {
-  .quiz-batalha-busto {
-    width: 80px;
-    height: 80px;
-  }
-}
