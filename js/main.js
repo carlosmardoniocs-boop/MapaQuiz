@@ -15,7 +15,7 @@ import { usarPortalExterno, entrarPortalInterno, finalizarJogo, mostrarToast } f
 import { abrirPergunta, dispararMiniQuiz, mostrarFala, dispararDesafio } from './quiz.js';
 import { salvarSave, carregarSave } from './save.js';
 import { telaInicial } from './menu.js';
-import { carregarSprites } from './sprites.js';
+import { carregarSprites, bustoPersonagem, bustoSer } from './sprites.js';
 
 let loopIniciado = false;
 let navLock = false;
@@ -26,6 +26,16 @@ function ehChaoEntidade(b) { return b === '.' || b === SIMB.PATRULHA; }
 function obterInscricao() {
   const m = estado.metadados;
   return m['INSCRICAO'] || m['INSCRIÇÃO'] || null;
+}
+
+// Fala com busto do ser (ou null se não houver sprite)
+async function falarComSer(texto, simbolo) {
+  await mostrarFala(texto, { busto: bustoSer(simbolo) });
+}
+
+// Fala com busto do personagem do jogador
+async function falarComoJogador(texto) {
+  await mostrarFala(texto, { busto: bustoPersonagem(sessao.corNome) });
 }
 
 function bfsDistancia(iniLin, iniCol, targetLin, targetCol, maxDist) {
@@ -148,9 +158,6 @@ function moverInimigos() {
   }
 }
 
-// ------------------------------------------------------------
-// Animação: sequência 0-1-0-2 (idle, step1, idle, step2)
-// ------------------------------------------------------------
 function atualizarAnimacoes() {
   for (const ini of estado.inimigos) {
     if (ini.movendoEsteFrame) {
@@ -300,7 +307,7 @@ async function verificarInimigos() {
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
     if (bfs <= RAIO_FALA_CHEFE) {
       ini.falaDisparada = true;
-      if (ini.falaPropria) { await mostrarFala(ini.falaPropria); return; }
+      if (ini.falaPropria) { await falarComSer(ini.falaPropria, ini.simbolo); return; }
     }
   }
 
@@ -316,7 +323,7 @@ async function verificarInimigos() {
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
     if (ini.estado === 'perseguindo' && !ini.falaDisparada && ini.falaPropria && pixelDist < TILE * 1.15) {
       ini.falaDisparada = true;
-      await mostrarFala(ini.falaPropria);
+      await falarComSer(ini.falaPropria, ini.simbolo);
       return;
     }
   }
@@ -411,7 +418,6 @@ function atualizar() {
     if (!colideComParede(estado.personagem.x, ny)) { estado.personagem.y = ny; moveu = true; }
   }
 
-  // Direção + animação
   if (moveu) {
     if (Math.abs(vx) > Math.abs(vy)) {
       estado.personagem.direcao = vx > 0 ? 'right' : 'left';
@@ -499,7 +505,7 @@ async function interagirComEnter() {
   if (!inter) return;
 
   if (inter.tipo === 'npc') {
-    if (inter.alvo.falaPropria) await mostrarFala(inter.alvo.falaPropria);
+    if (inter.alvo.falaPropria) await falarComSer(inter.alvo.falaPropria, inter.alvo.simbolo);
   } else if (inter.tipo === 'barreira') {
     const chave = `${estado.nomeMapaArquivo}_${inter.lin}_${inter.col}`;
     estado.inscricoesVistas.add(chave);
@@ -640,11 +646,7 @@ export async function iniciarJogoComSessao(pasta) {
         chaoOriginal: ini.chaoOriginal || '.',
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
-        direcao: 'down',
-        frameAnim: 0,
-        tempoAnim: 0,
-        seqIdx: 0,
-        movendoEsteFrame: false,
+        direcao: 'down', frameAnim: 0, tempoAnim: 0, seqIdx: 0, movendoEsteFrame: false,
       }));
       for (const ini of estado.inimigos) {
         if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
@@ -681,7 +683,8 @@ export async function iniciarJogoComSessao(pasta) {
   }
   estado.metaGlobal = totalReal > 0 ? totalReal : dadosJogo.pontos;
 
-  if (dadosJogo.falas) await mostrarFala(dadosJogo.falas);
+  // Intro do jogo — fala com busto do personagem escolhido
+  if (dadosJogo.falas) await falarComoJogador(dadosJogo.falas);
   redimensionarCanvas();
   configurarInput(interagirComEnter, togglePause);
   window.addEventListener('resize', redimensionarCanvas);
