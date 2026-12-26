@@ -96,6 +96,7 @@ export const estado = {
   _quizState: null,
 
   sprites: { personagens: {}, seres: {} },
+  bustos: { personagens: {}, seres: {} },
 
   inimigos: [],
   perseguindo: null,
