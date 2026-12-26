@@ -498,3 +498,87 @@ canvas {
   cursor: pointer;
 }
 .pause-btn:hover { background: rgba(80,140,255,0.7); }
+
+/* ============================================================
+   BUSTOS — fala e combate
+   ============================================================ */
+.quiz-card.com-busto {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.quiz-busto-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+}
+
+.quiz-busto {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border-radius: 10px;
+  border: 2px solid #c8c8c8;
+  background: #f0f0f0;
+  object-fit: cover;
+  display: block;
+}
+
+.quiz-card-corpo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (min-width: 500px) {
+  .quiz-busto {
+    width: 128px;
+    height: 128px;
+  }
+}
+
+/* Header de batalha com busto */
+.quiz-batalha-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff0f0;
+  border-radius: 8px;
+  border-left: 4px solid #c00;
+  margin-bottom: 8px;
+}
+
+.quiz-batalha-busto {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border-radius: 8px;
+  border: 2px solid #c00;
+  background: #fff;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.quiz-batalha-info {
+  flex: 1;
+  font-size: 13px;
+  font-weight: bold;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+@media (min-width: 500px) {
+  .quiz-batalha-busto {
+    width: 80px;
+    height: 80px;
+  }
+}
