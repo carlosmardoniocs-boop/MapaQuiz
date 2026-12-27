@@ -20,13 +20,19 @@ export function temSer(lin, col) {
   return NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE;
 }
 
+// ------------------------------------------------------------
+// Colisão do JOGADOR
+// Paredes/barreiras: por tile (cantos da hitbox)
+// Entidades: por hitbox (AABB contra a hitbox da entidade)
+// ------------------------------------------------------------
 export function colideComParede(px, py) {
   const x0 = px + HITBOX_OFFSET;
   const y0 = py + HITBOX_OFFSET;
-  const cantos = [
-    [x0, y0], [x0 + HITBOX - 1, y0],
-    [x0, y0 + HITBOX - 1], [x0 + HITBOX - 1, y0 + HITBOX - 1],
-  ];
+  const x1 = x0 + HITBOX - 1;
+  const y1 = y0 + HITBOX - 1;
+  const cantos = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
+
+  // 1. Paredes e barreiras (por tile)
   for (const [cx, cy] of cantos) {
     const col = Math.floor(cx / TILE);
     const lin = Math.floor(cy / TILE);
@@ -35,7 +41,18 @@ export function colideComParede(px, py) {
     const b = estado.mapa[lin][col];
     if (b === '#' || b === '*' || b === '§' || b === ':' || b === '%') return true;
     if (b === ' ' || b === '\t') return true;
-    if (NPCS.includes(b) || MINIONS.includes(b) || b === SIMB.CHEFE) return true;
+  }
+
+  // 2. Entidades (por hitbox AABB)
+  for (const ent of estado.inimigos) {
+    if (ent.tipo !== 'npc' && ent.tipo !== 'minion' && ent.tipo !== 'chefe') continue;
+    const entX0 = ent.x + HITBOX_ENT_OFFSET;
+    const entY0 = ent.y + HITBOX_ENT_OFFSET;
+    const entX1 = entX0 + HITBOX_ENT - 1;
+    const entY1 = entY0 + HITBOX_ENT - 1;
+    if (x0 <= entX1 && x1 >= entX0 && y0 <= entY1 && y1 >= entY0) {
+      return true;
+    }
   }
   return false;
 }
@@ -263,7 +280,7 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
         else nome = `NPC ${s}`;
       }
 
-      // `'` adjacente agora torna fixo QUALQUER ser (NPC, minion, chefe)
+      // `'` adjacente torna o ser fixo (não patrulha), mas ainda persegue quando o player entra no raio
       const fixo = temApostrofoAdjacente(lin, col);
 
       estado.inimigos.push({
@@ -363,6 +380,7 @@ export function chegouNaOrigem(inimigo) {
   }
   inimigo.falaDisparada = false; inimigo.stuckFrames = 0;
   inimigo.caminho = null; inimigo.waypointIdx = 0;
+  // Só retoma patrulha se não for fixo (fixo permanece parado até nova perseguição)
   if (inimigo.patrulhaDestino && !inimigo.fixo) {
     const caminho = calcularCaminho(inimigo.origemLin, inimigo.origemCol, inimigo.patrulhaDestino.lin, inimigo.patrulhaDestino.col);
     if (caminho && caminho.length > 0) {
