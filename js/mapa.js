@@ -3,7 +3,8 @@ import {
   HITBOX, HITBOX_OFFSET, HITBOX_ENT, HITBOX_ENT_OFFSET,
   SIMB, NPCS, MINIONS,
   HP_INIMIGO, RAIO_ATENCAO, PONTOS_MINION,
-  HP_CHEFE_PADRAO, PONTOS_CHEFE_PADRAO, META_REGIONAL_PADRAO, SPRITE_CONFIG
+  HP_CHEFE_PADRAO, PONTOS_CHEFE_PADRAO, RAIO_CHEFE_PADRAO,
+  META_REGIONAL_PADRAO, SPRITE_CONFIG
 } from './estado.js';
 
 export function larguraMapa() {
@@ -231,6 +232,7 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
 
   const hpChefe = parseInt(mapaObj.metadados['HP'] || String(HP_CHEFE_PADRAO), 10) || HP_CHEFE_PADRAO;
   const ptsChefe = parseInt(mapaObj.metadados['PONTOS'] || String(PONTOS_CHEFE_PADRAO), 10) || PONTOS_CHEFE_PADRAO;
+  const raioChefe = parseInt(mapaObj.metadados['RAIO_CHEFE'] || String(RAIO_CHEFE_PADRAO), 10) || RAIO_CHEFE_PADRAO;
   const contadoresSer = {};
 
   for (let lin = 0; lin < estado.mapa.length; lin++) {
@@ -238,7 +240,7 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
       const s = estado.mapa[lin][col];
       let tipo = null, hpMax = 0, raio = 0, pontos = 0;
       if (MINIONS.includes(s)) { tipo = 'minion'; hpMax = HP_INIMIGO[s] || 3; raio = RAIO_ATENCAO[s] || 3; pontos = PONTOS_MINION[s] || 1; }
-      else if (s === SIMB.CHEFE) { tipo = 'chefe'; hpMax = hpChefe; raio = 999; pontos = ptsChefe; }
+      else if (s === SIMB.CHEFE) { tipo = 'chefe'; hpMax = hpChefe; raio = raioChefe; pontos = ptsChefe; }
       else if (NPCS.includes(s)) { tipo = 'npc'; }
       else continue;
 
@@ -261,7 +263,8 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
         else nome = `NPC ${s}`;
       }
 
-      const fixo = tipo !== 'chefe' && temApostrofoAdjacente(lin, col);
+      // `'` adjacente agora torna fixo QUALQUER ser (NPC, minion, chefe)
+      const fixo = temApostrofoAdjacente(lin, col);
 
       estado.inimigos.push({
         tipo, simbolo: s, nome,
@@ -275,12 +278,7 @@ export function aplicarMapa(mapaObj, nomeArquivo) {
         cooldownDesafio: 0, stuckFrames: 0,
         patrulhaDestino: null, caminho: null, waypointIdx: 0, fasePatrulha: 'ida',
         missao: null, chaoOriginal: '.',
-        // Animação
-        direcao: 'down',
-        frameAnim: 0,
-        tempoAnim: 0,
-        seqIdx: 0,
-        movendoEsteFrame: false,
+        direcao: 'down', frameAnim: 0, tempoAnim: 0, seqIdx: 0, movendoEsteFrame: false,
       });
     }
   }
@@ -314,9 +312,6 @@ export function aplicarMapaRetomada(mapaObj, nomeArquivo) {
   derivarPontosPatrulha();
 }
 
-// ------------------------------------------------------------
-// Movimento de entidade: agora seta direcao + movendoEsteFrame
-// ------------------------------------------------------------
 export function moverInimigoPixel(ini, dx, dy) {
   const oldX = ini.x, oldY = ini.y;
   if (dx !== 0) {
@@ -368,7 +363,7 @@ export function chegouNaOrigem(inimigo) {
   }
   inimigo.falaDisparada = false; inimigo.stuckFrames = 0;
   inimigo.caminho = null; inimigo.waypointIdx = 0;
-  if (inimigo.patrulhaDestino && inimigo.tipo !== 'chefe' && !inimigo.fixo) {
+  if (inimigo.patrulhaDestino && !inimigo.fixo) {
     const caminho = calcularCaminho(inimigo.origemLin, inimigo.origemCol, inimigo.patrulhaDestino.lin, inimigo.patrulhaDestino.col);
     if (caminho && caminho.length > 0) {
       inimigo.caminho = caminho; inimigo.waypointIdx = 0; inimigo.fasePatrulha = 'ida'; inimigo.estado = 'patrulhando_ida';
