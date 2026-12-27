@@ -2,7 +2,7 @@ import {
   estado, sessao, dadosJogo, TILE, VELOCIDADE, VELOCIDADE_INIMIGO,
   VELOCIDADE_RETORNO, VELOCIDADE_PATRULHA, PASSOS_POR_MINQUIZ, CHANCE_MINQUIZ,
   PORTAIS_EXTERNOS, PORTAIS_INTERNOS, SIMB, NPCS, MINIONS,
-  RAIO_FALA_CHEFE, SPRITE_CONFIG, OPCOES_PERSONAGEM, reiniciarVida
+  SPRITE_CONFIG, OPCOES_PERSONAGEM, reiniciarVida
 } from './estado.js';
 import { carregarMapaArquivo, carregarDadosJogo, contarFragmentosGlobais } from './parser.js';
 import {
@@ -82,6 +82,7 @@ function moverPatrulha(ini) {
   if (Math.abs(diffX) > Math.abs(diffY)) dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
   else dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
 
+  // Para se o próximo passo invade o espaço do jogador
   if (proximoPassoBloqueadoPorJogador(ini, dx, dy)) {
     ini.stuckFrames = (ini.stuckFrames || 0) + 1;
     return;
@@ -107,9 +108,6 @@ function moverPatrulha(ini) {
   } else ini.stuckFrames = 0;
 }
 
-// ------------------------------------------------------------
-// Perseguição com desvio de barreira via BFS
-// ------------------------------------------------------------
 function moverPerseguicao(ini, playerCX, playerCY) {
   const oldX = ini.x, oldY = ini.y;
   const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
@@ -152,7 +150,6 @@ function moverPerseguicao(ini, playerCX, playerCY) {
   const caminho = calcularCaminho(iniLin, iniCol, playerTile.lin, playerTile.col);
 
   if (caminho && caminho.length > 0) {
-    // Se o primeiro passo é um tile adjacente, move em direção a ele
     const prox = caminho[0];
     const alvoX = prox.col * TILE;
     const alvoY = prox.lin * TILE;
@@ -169,7 +166,7 @@ function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
   for (const ini of estado.inimigos) {
-    if (ini.fixo) continue;
+    // fixo NÃO é mais pulado — só não patrulha (moverPatrulha trata isso)
     if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') { moverPatrulha(ini); continue; }
     if (ini.estado === 'perseguindo') { moverPerseguicao(ini, playerCX, playerCY); continue; }
     if (ini.estado === 'retornando') {
@@ -341,9 +338,6 @@ async function verificarBarreirasAproximaveis() {
   }
 }
 
-// ------------------------------------------------------------
-// Direção do jogador para o alvo
-// ------------------------------------------------------------
 function direcaoParaAlvo(deX, deY, alvoX, alvoY) {
   const dx = alvoX - deX;
   const dy = alvoY - deY;
@@ -361,16 +355,6 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // Fala do chefe
-  for (const ini of estado.inimigos) {
-    if (ini.tipo !== 'chefe' || ini.falaDisparada) continue;
-    const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, RAIO_FALA_CHEFE);
-    if (bfs <= RAIO_FALA_CHEFE) {
-      ini.falaDisparada = true;
-      if (ini.falaPropria) { await falarComSer(ini.falaPropria, ini.simbolo); return; }
-    }
-  }
-
   // NPC: para e vira pro jogador SE jogador estiver adjacente E olhando pro NPC
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
@@ -383,14 +367,12 @@ async function verificarInimigos() {
     if (perto) {
       const dirJogParaNPC = direcaoParaAlvo(playerCX, playerCY, iniCX, iniCY);
       if (estado.personagem.direcao === dirJogParaNPC) {
-        // Jogador olhando pro NPC. NPC para e vira pro jogador.
         if (ini.estado !== 'olhando') {
           ini.estadoAnterior = ini.estado;
           ini.estado = 'olhando';
         }
         ini.direcao = direcaoOposta(dirJogParaNPC);
       } else {
-        // Jogador não está olhando pro NPC. Retoma patrulha se estava olhando.
         if (ini.estado === 'olhando') {
           if (ini.estadoAnterior) {
             ini.estado = ini.estadoAnterior;
@@ -410,10 +392,9 @@ async function verificarInimigos() {
     }
   }
 
-  // Minions e chefe: perseguição (inclui retomada após retorno)
+  // Minions e chefe: perseguição (inclui fixos — só não patrulham)
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' && ini.tipo !== 'chefe') continue;
-    if (ini.fixo) continue;
 
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 1);
 
@@ -533,8 +514,9 @@ function atualizar() {
   }
 
   if (moveu) {
-    if (Math.abs(vx) > Math.abs(vy)) {
-      estado.personagem.direcao = vx > 0 ? 'right' : 'left';
+    // Preferência horizontal em empate (evita flicker em diagonal)
+    if (Math.abs(vx) >= Math.abs(vy)) {
+      if (vx !== 0) estado.personagem.direcao = vx > 0 ? 'right' : 'left';
     } else if (vy !== 0) {
       estado.personagem.direcao = vy > 0 ? 'down' : 'up';
     }
