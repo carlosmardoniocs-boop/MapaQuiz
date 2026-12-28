@@ -11,7 +11,7 @@ export const RAIO_ATENCAO = { '7': 3, '8': 3, '9': 3, '0': 3 };
 export const PONTOS_MINION = { '7': 1, '8': 2, '9': 3, '0': 4 };
 export const HP_CHEFE_PADRAO = 10;
 export const PONTOS_CHEFE_PADRAO = 10;
-export const RAIO_CHEFE_PADRAO = 5;   // raio de perseguição do chefe (antes era 999)
+export const RAIO_CHEFE_PADRAO = 5;
 export const RAIO_FALA_CHEFE = 5;
 export const VIDA_INICIAL = 5;
 export const CHANCES_INICIAIS = 3;
@@ -37,10 +37,10 @@ export const SPRITE_CONFIG = {
   cols: 3,
   rows: 4,
   rowOrder: ['down', 'left', 'right', 'up'],
-  frameMs: 150,
+  frameMs: 150,          // ritmo do movimento
+  idleFrameMs: 600,      // ritmo da "respiração" quando parado (0↔1)
   idleFrame: 0,
   frameSequence: [0, 1, 0, 2],
-  // Ordem que o ícone no menu percorre (frente → lado → costas → outro lado)
   previewOrder: ['down', 'left', 'up', 'right'],
 };
 
