@@ -82,7 +82,6 @@ function moverPatrulha(ini) {
   if (Math.abs(diffX) > Math.abs(diffY)) dx = Math.sign(diffX) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffX));
   else dy = Math.sign(diffY) * Math.min(VELOCIDADE_PATRULHA, Math.abs(diffY));
 
-  // Para se o próximo passo invade o espaço do jogador
   if (proximoPassoBloqueadoPorJogador(ini, dx, dy)) {
     ini.stuckFrames = (ini.stuckFrames || 0) + 1;
     return;
@@ -121,12 +120,8 @@ function moverPerseguicao(ini, playerCX, playerCY) {
   }
   moverInimigoPixel(ini, dx, dy);
 
-  if (ini.x !== oldX || ini.y !== oldY) {
-    ini.stuckFrames = 0;
-    return;
-  }
+  if (ini.x !== oldX || ini.y !== oldY) { ini.stuckFrames = 0; return; }
 
-  // Bloqueado no eixo principal — tenta perpendicular
   if (dx !== 0 && Math.abs(diffY) > 0.5) {
     const dyAlt = Math.sign(diffY) * Math.min(VELOCIDADE_INIMIGO, Math.abs(diffY));
     moverInimigoPixel(ini, 0, dyAlt);
@@ -135,12 +130,8 @@ function moverPerseguicao(ini, playerCX, playerCY) {
     moverInimigoPixel(ini, dxAlt, 0);
   }
 
-  if (ini.x !== oldX || ini.y !== oldY) {
-    ini.stuckFrames = 0;
-    return;
-  }
+  if (ini.x !== oldX || ini.y !== oldY) { ini.stuckFrames = 0; return; }
 
-  // Ainda bloqueado → BFS para contornar
   ini.stuckFrames = (ini.stuckFrames || 0) + 1;
   if (ini.stuckFrames < 3) return;
 
@@ -166,7 +157,6 @@ function moverInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
   for (const ini of estado.inimigos) {
-    // fixo NÃO é mais pulado — só não patrulha (moverPatrulha trata isso)
     if (ini.estado === 'patrulhando_ida' || ini.estado === 'patrulhando_volta') { moverPatrulha(ini); continue; }
     if (ini.estado === 'perseguindo') { moverPerseguicao(ini, playerCX, playerCY); continue; }
     if (ini.estado === 'retornando') {
@@ -200,9 +190,15 @@ function moverInimigos() {
   }
 }
 
+// ------------------------------------------------------------
+// Animação:
+//   - Movendo: sequência [0,1,0,2] a cada frameMs
+//   - Parado:  alterna 0↔1 a cada idleFrameMs (respiração)
+// ------------------------------------------------------------
 function atualizarAnimacoes() {
   for (const ini of estado.inimigos) {
     if (ini.movendoEsteFrame) {
+      ini._idleReset = false;
       ini.tempoAnim = (ini.tempoAnim || 0) + 16;
       if (ini.tempoAnim >= SPRITE_CONFIG.frameMs) {
         ini.tempoAnim -= SPRITE_CONFIG.frameMs;
@@ -210,9 +206,18 @@ function atualizarAnimacoes() {
         ini.frameAnim = SPRITE_CONFIG.frameSequence[ini.seqIdx];
       }
     } else {
-      ini.seqIdx = 0;
-      ini.frameAnim = SPRITE_CONFIG.idleFrame;
-      ini.tempoAnim = 0;
+      if (!ini._idleReset) {
+        // Transição para idle: recomeça do frame 0 e zera o timer
+        ini.frameAnim = 0;
+        ini.tempoAnim = 0;
+        ini.seqIdx = 0;
+        ini._idleReset = true;
+      }
+      ini.tempoAnim = (ini.tempoAnim || 0) + 16;
+      if (ini.tempoAnim >= SPRITE_CONFIG.idleFrameMs) {
+        ini.tempoAnim -= SPRITE_CONFIG.idleFrameMs;
+        ini.frameAnim = (ini.frameAnim === 0) ? 1 : 0;
+      }
     }
     ini.movendoEsteFrame = false;
   }
@@ -341,7 +346,7 @@ async function verificarBarreirasAproximaveis() {
 function direcaoParaAlvo(deX, deY, alvoX, alvoY) {
   const dx = alvoX - deX;
   const dy = alvoY - deY;
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
   return dy > 0 ? 'down' : 'up';
 }
 
@@ -355,15 +360,23 @@ async function verificarInimigos() {
   const playerCX = estado.personagem.x + TILE / 2;
   const playerCY = estado.personagem.y + TILE / 2;
 
-  // NPC: para e vira pro jogador SE jogador estiver adjacente E olhando pro NPC
+  // NPCs — fixos viram pro jogador quando ele se aproxima; móveis viram só quando o jogador olha pra eles
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'npc') continue;
-    if (ini.fixo) continue;
 
     const iniCX = ini.x + TILE / 2, iniCY = ini.y + TILE / 2;
     const pixelDist = Math.hypot(playerCX - iniCX, playerCY - iniCY);
     const perto = pixelDist < TILE * 1.5;
 
+    if (ini.fixo) {
+      // Fixo: sempre vira pro jogador quando perto (sem mudança de estado)
+      if (perto) {
+        ini.direcao = direcaoParaAlvo(iniCX, iniCY, playerCX, playerCY);
+      }
+      continue;
+    }
+
+    // Móvel: vira só quando o jogador está olhando pra ele
     if (perto) {
       const dirJogParaNPC = direcaoParaAlvo(playerCX, playerCY, iniCX, iniCY);
       if (estado.personagem.direcao === dirJogParaNPC) {
@@ -392,7 +405,7 @@ async function verificarInimigos() {
     }
   }
 
-  // Minions e chefe: perseguição (inclui fixos — só não patrulham)
+  // Minions e chefe: perseguição (fixos também perseguem se o jogador entra no raio)
   for (const ini of estado.inimigos) {
     if (ini.tipo !== 'minion' && ini.tipo !== 'chefe') continue;
 
@@ -421,7 +434,6 @@ async function verificarInimigos() {
     }
   }
 
-  // Desafio quando pixel-adjacente
   for (const ini of estado.inimigos) {
     if (ini.tipo === 'npc') continue;
     if (ini.estado === 'retornando') continue;
@@ -435,7 +447,6 @@ async function verificarInimigos() {
     }
   }
 
-  // Fuga
   for (const ini of estado.inimigos) {
     if (ini.estado !== 'perseguindo') continue;
     const bfs = bfsDistancia(ini.lin, ini.col, player.lin, player.col, ini.raio + 3);
@@ -514,7 +525,6 @@ function atualizar() {
   }
 
   if (moveu) {
-    // Preferência horizontal em empate (evita flicker em diagonal)
     if (Math.abs(vx) >= Math.abs(vy)) {
       if (vx !== 0) estado.personagem.direcao = vx > 0 ? 'right' : 'left';
     } else if (vy !== 0) {
@@ -742,7 +752,9 @@ export async function iniciarJogoComSessao(pasta) {
         chaoOriginal: ini.chaoOriginal || '.',
         fixo: ini.fixo || false, nome: ini.nome || (ini.simbolo || '?'),
         falaPropria: ini.falaPropria || '',
-        direcao: 'down', frameAnim: 0, tempoAnim: 0, seqIdx: 0, movendoEsteFrame: false,
+        direcao: 'down', frameAnim: 0, tempoAnim: 0, seqIdx: 0,
+        movendoEsteFrame: false,
+        _idleReset: true,   // começa "já em idle" para não resetar no 1º frame
       }));
       for (const ini of estado.inimigos) {
         if (ehChaoEntidade(estado.mapa[ini.lin]?.[ini.col])) {
